@@ -2,33 +2,26 @@
 
 日期：2026-09-10
 
-状态：v1.1 控制面已实现并通过本地 bare-remote 闭环；具体 GPU protocol runner 与 calibration 数据仍需在服务器配置
+状态：v1.2 控制面、主 Clinical Agent 接线、严格 result-bank replay 和离线 policy evaluator 已实现；具体 GPU protocol runner 与 calibration 数据仍需在服务器配置
 
 用途：研究型决策支持，不能替代 VWD 专科诊断、功能实验或 ACMG/AMP PS3
 
 ## 1. 结论
 
-能实施，而且这是当前收益最高的流程重构之一。建议保留现有三阶段外壳，把 Stage 2 改为：
+该方案已经接入当前主工作流 `vwd_hypothesis_guided_agent_v2`。`prepare_input` 只做脱敏、FHIR 化和确定性派生；第一个 Agent 节点在任何检索之前提出开放集机制假设，随后由证据获取、假设复评和独立的科学 VOI gate 决定是否值得发起机制计算：
 
 ```text
-Stage 1  patient phenotype + genetics
-   ↓
-Stage 2A  low-cost retrieval: ClinGen/ClinVar/PubMed/local FHIR
-   ↓
-Stage 2B  competing mechanism hypotheses + M_UNKNOWN
-   ↓
-Stage 2C  evidence gap + value-of-information gate
-   ↓
-Stage 2D  select a locked protocol (Agent decides WHAT; protocol fixes HOW)
-   ↓
-Stage 2E  immutable FHIR Task → one Git branch per task → offline GPU agent
-   ↓
-Stage 2F  protocol-conformant Result + QC + controls + artifact hashes
-   ↓
-Stage 2G  local validation → FHIR Observation → update hypotheses / optional re-plan
-   ↓
-Stage 3  subtype posterior + mechanism explanation + uncertainty + next test
+prepare_input
+  → propose_mechanism_hypotheses (competing mechanisms + M_UNKNOWN)
+  → acquire_evidence (hypothesis-linked low-cost retrieval)
+  → reassess_mechanism_hypotheses
+  → plan_mechanism_compute (scientific VOI decision only)
+  → [skip | exact replay | checkpointed async]
+  → update_mechanism_hypotheses
+  → integrate_reasoning_and_report
 ```
+
+完整节点、状态契约、运行命令和评测门槛见 [`VWD_HYPOTHESIS_GUIDED_AGENT_WORKFLOW_AND_EVALUATION_20260916.md`](VWD_HYPOTHESIS_GUIDED_AGENT_WORKFLOW_AND_EVALUATION_20260916.md)。
 
 异步执行不降低 Agent 自主性。自主性体现在 Agent 决定“缺什么证据、要证伪哪个机制、哪项计算最有区分力”，而不是临场决定 PDB、力场或模拟时长。与预先把所有病例全部跑完再让 Agent 解读相比，这个设计能清楚区分：
 
@@ -134,6 +127,18 @@ FHIR 检查默认强制 registry/export parity 和必要字段；CI/服务器安
 
 示例 proposal：[`examples/mechanism_tasks/a1_v1316m_proposal.json`](../examples/mechanism_tasks/a1_v1316m_proposal.json)。
 
+### 3.4 主 Clinical Agent、replay 与评测器
+
+[`src/vwd_clinical_agent/workflow_v1.py`](../src/vwd_clinical_agent/workflow_v1.py) 已把机制子流程接入主图，并强制保留三次带 provenance 的假设快照：`initial`、`post_acquisition`、`post_compute`。每个快照至少包含两个已知机制和一个非零概率的 `M_UNKNOWN`；同一机制跨 revision 必须保持同一 hypothesis ID。
+
+科学决策 `MechanismComputeDecision.action` 与执行路由 `mechanism_compute_route` 分离。planner 始终先在看不到 result-bank 覆盖率、异步 worker 可用性和回顾性标签的条件下做 VOI 决策，controller 才选择：
+
+- `skip`：科学上不应计算时记为 `not_requested`；科学上应计算但本次不执行时记为 `deferred`；
+- `replay`：[`JSONMechanismResultBank`](../src/vwd_clinical_agent/mechanism_planning.py) 仅接受 request/result 均通过完整 contract 校验且 `compute_signature` 精确匹配的记录；miss 不近似替换；
+- `async`：组合 checkpointed mechanism 子图，提交不可变 request 后 interrupt；收集并验证结果后从同一 checkpoint 恢复，主图再次校验并转换为 FHIR evidence。
+
+[`scripts/evaluate_mechanism_policy.py`](../scripts/evaluate_mechanism_policy.py) 可直接读取 run output、`run_archive`、case directory、final-state JSON 或 JSONL，在不重跑 Agent、不调用 LLM、不启动计算的条件下评测开放集假设、检索 policy、VOI、执行结果和 post-compute 更新。该评测器用于 Level II policy evaluation；它不代替实验校准或临床准确率评测。
+
 ## 4. 已实现的 Git 任务生命周期
 
 Git 适合做低并发、强审计的 handoff，但不应伪装成作业调度器。采用“一任务一分支”，不要让多个 GPU worker 同时写一个 queue branch。
@@ -185,7 +190,7 @@ allowlist 以 protocol ID 为键，支持 `{request}`、`{result}`、`{template}
 python scripts/mechanism_git.py collect <task_id>
 ```
 
-`collect` 在临时 detached worktree 校验 result branch，不需要把服务器分支 merge 到当前分支；通过后才按 append-only 规则复制 request/result/compact artifacts 并生成 FHIR bundle。只有 `mechanism_tasks/ingested/<task_id>/bundle.fhir.json` 能进入 Stage 2G/Stage 3。
+`collect` 在临时 detached worktree 校验 result branch，不需要把服务器分支 merge 到当前分支；通过后才按 append-only 规则复制 request/result/compact artifacts 并生成 FHIR bundle。只有 `mechanism_tasks/ingested/<task_id>/bundle.fhir.json` 能进入主图的 `capture_async_mechanism_result → update_mechanism_hypotheses → integrate_reasoning_and_report` 路径。
 
 LangGraph 提交与恢复：
 
@@ -223,16 +228,16 @@ python scripts/run_mechanism_workflow.py \
 
 ## 6. 剩余实施顺序
 
-控制面、Git transport、通用 server-runner 接口及 LangGraph interrupt/resume 已完成。剩余工作是科学执行面和主流程决策接线：
+控制面、主图决策接线、严格 replay emulator、Git transport、通用 server-runner 接口、LangGraph interrupt/resume 和离线 policy evaluator 已完成。剩余工作集中在真实科学执行、校准和外部效度：
 
 1. **服务器 protocol wrapper**：把现有 7A6O/3GXB/GROMACS/FoldX 输出严格映射到 registry measurement IDs，先完成 2B，再完成 2A、A1-A2。通用 runner 已就绪，但示例 `/opt/vwf/bin/...` 必须替换为服务器真实 wrapper。
-2. **Calibration**：已知 2B vs 2M、2A experimental positives/negatives 做 blind calibration；产出固定 calibration-set ID 和阈值/相似度模型。
-3. **主 Clinical Agent policy 接线**：当前 checkpointed mechanism 子图接受已验证 `TaskProposal`。待主三阶段 Agent 明确输出 evidence gap/VOI 后，将该子图组合到 Stage 2；不能用 domain 规则偷偷替 Agent 生成 subtype。
-4. **Result bank emulator**：在 GPU 结果积累前，用已有 precomputed results 回放相同 Task/Result contract，先测 acquisition policy。
-5. **三层评估**：
+2. **Calibration**：用已知 2B vs 2M、2A experimental positives/negatives 做 blinded calibration；产出固定 calibration-set ID 和冻结的阈值/相似度模型。
+3. **Result bank 扩充**：emulator 已实现；仍需积累覆盖目标 protocol、阳性、阴性和 inconclusive 情形的已验证记录。覆盖率是执行条件，不得反馈给科学 planner。
+4. **三层评估**：
    - Level I tool validity：simulation vs experimental molecular phenotype；
    - Level II acquisition policy：缺证据病例是否选对 mechanism/protocol；
    - Level III end-to-end：accuracy、macro-F1、Brier/calibration、abstention、cost 与增量价值。
+5. **运行级验证**：在部署环境接入官方 FHIR validator、worker 监控和失败恢复；在扩大病例规模前完成预注册的 blinded gold 与验收阈值冻结。
 
 ## 7. 验收标准
 
@@ -244,9 +249,9 @@ v1 不能以“能生成 Task”为验收结束，至少需要：
 - 改 request/protocol 任一字节会导致 digest 校验失败；
 - artifact 缺失、SHA-256 不符、绝对/越界/symlink 路径必须拒绝；
 - 并发 worker 只能有一个成功创建 result/claim branch；
-- A1 candidate space 始终包含 2B、两类 2M、边界/分泌和 unknown，而非 `A1 = 2B`；
+- A1 candidate space 至少保留 2B、两类方向相反的 2M 和 `M_UNKNOWN`；出现边界/分泌证据时可加入相应 registry mechanism，而非使用 `A1 = 2B` 的单标签捷径；
 - Result 转换后的 FHIR Observation 保留 case、matched WT、signed delta、units、QC、benchmark、limitations 与 artifact hash；
-- Stage 3 只消费已验证 FHIR bundle，并能输出 supported/contradicted/inconclusive，而不是 `MD confirms subtype`。
+- `integrate_reasoning_and_report` 只消费已验证 FHIR bundle，并能区分 supported/contradicted/inconclusive，而不是输出 `MD confirms subtype`。
 
 ## 8. 主要依据
 
