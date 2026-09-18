@@ -60,6 +60,17 @@ archived/
 *_offsets.lock
 .*.xtc_offsets.*
 
+# Agent workflow local runs, checkpoints, and evaluation scratch data
+output/vwd_hypothesis_eval/
+output/vwd_clinical_agent_pilot/
+outputs/**/agent_run*/
+tmp/
+*.inspect.ndjson
+
+# De-identified source workbooks may still originate from patient material.
+# Keep the local source directory out of Git; commit only reviewed fixtures.
+original_patient_table/
+
 # 2026-08-29 computational panel large trajectories (local-only; see artifact_manifest.csv)
 outputs/computational_panel_20260829/md/trajectories/
 
