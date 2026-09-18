@@ -1,234 +1,161 @@
-# VWF-ETHos: VWF Type-2 von Willebrand Disease Diagnostic System
+# VWF-ETHos
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![GitHub](https://img.shields.io/badge/github-LukaDD7-green.svg)](https://github.com/LukaDD7)
+VWF-ETHos is a research repository for von Willebrand disease (VWD) clinical and
+mechanistic evidence workflows. The repository contains one current Agent system
+plus several supporting and historical computational pipelines. Those pipelines
+remain scientifically useful, but they are not all part of the current Agent
+runtime.
 
-基于AlphaFold3结构和AlphaGenome功能基因组预测的Type-2血管性血友病(VWD)分型诊断系统
+> Research use only. Computational mechanism consistency is not a clinical
+> diagnosis, a functional assay, or ACMG/AMP PS3 evidence.
 
----
+## Current research system
 
-## 📋 目录
+The current system is the hypothesis-guided VWD clinical/mechanistic Agent,
+identified in run manifests as `vwd_hypothesis_guided_agent_v2`.
 
-- [项目简介](#项目简介)
-- [核心功能](#核心功能)
-- [快速开始](#快速开始)
-- [技术文档](#技术文档)
-- [分析结果](#分析结果)
-- [贡献指南](#贡献指南)
-- [引用](#引用)
+- Canonical Agent baseline branch:
+  `codex/vwd-langgraph-v0-handoff-20260825`
+- Repository-normalization branch:
+  `chore/vwd-repo-normalization-v1`
+- Canonical CLI entrypoint: `scripts/run_vwd_langgraph_v0.py`
+- Public graph builder: `src/vwd_clinical_agent/graph.py::build_workflow`
+- Active graph implementation:
+  `src/vwd_clinical_agent/workflow_v1.py::build_hypothesis_guided_workflow`
+- Active tests: `tests/clinical_agent_v0/`
+- Mechanism protocol registry: `protocols/vwd_mechanistic_v1/registry.json`
 
----
+The current semantic chain is:
 
-## 项目简介
+```text
+prepare_input
+  -> propose_mechanism_hypotheses
+  -> acquire_evidence
+  -> reassess_mechanism_hypotheses
+  -> plan_mechanism_compute
+  -> [skip | exact replay | checkpointed async]
+  -> verified mechanism result ingest (when a result exists)
+  -> update_mechanism_hypotheses
+  -> integrate_reasoning_and_report
+```
 
-VWF-ETHos是一个整合多维度数据的VWF Type-2分型诊断平台：
+The graph makes the scientific `compute | skip` decision before choosing an
+operational `skip | replay | async` route. Do not treat route availability or a
+replay-bank hit as scientific evidence.
 
-- **结构维度**: AlphaFold3蛋白质结构预测 (PAE矩阵分析)
-- **功能维度**: AlphaGenome功能基因组预测 (11种模态)
-- **临床维度**: 基于100个Type-2变异的分型参考表
-- **智能维度**: 机器学习辅助分型预测 (79.7%准确率)
+### Current status
 
-### 核心发现
+The graph, open-set hypothesis contracts, hypothesis-directed acquisition,
+scientific value-of-information gate, execution routes, checkpoint recovery,
+run archive, and offline policy evaluator are implemented and covered by local
+contract tests. This is engineering readiness, not clinical validation.
 
-- **位置决定分型**: 功能域位置是最重要的预测特征 (97.7%)
-- **A3域 → type2A**: 100%准确率
-- **A2域 → type2M**: 57%准确率 (需验证)
-- **93.8%的Type-2变异**: 剪接影响极小 (<0.01)
+Real GPU protocol wrappers, frozen calibration sets, blinded expert gold,
+pre-registered acceptance thresholds, and external clinical validation remain
+outstanding. Known limitations are recorded in
+[`docs/CURRENT_SYSTEM_MAP.md`](docs/CURRENT_SYSTEM_MAP.md) and the current
+workflow/evaluation specification.
 
----
+### Run and test
 
-## 核心功能
-
-### 1. Type-2分型预测
+Install the Python dependencies from `requirements.txt`, then run from the
+repository root. A deterministic minimal run does not require a live LLM:
 
 ```bash
-# 单个变异预测
-python vwf_type2_analysis.py --position 1437
-
-# 批量预测
-python vwf_type2_analysis.py --batch-predict variants.csv
+PYTHONPATH=. python scripts/run_vwd_langgraph_v0.py \
+  --profile minimal \
+  --llm-provider deterministic \
+  --workbook data/clinical_agent_pilot/vwd_agentic_workflow_deidentified_v3.xlsx \
+  --case-id CASE_017 \
+  --output-dir output/vwd_hypothesis_eval/skip \
+  --mechanism-execution-mode skip \
+  --require-valid-mechanism-plans
 ```
 
-### 2. AlphaGenome功能分析
+Run the current local regression suite with:
 
 ```bash
-# 全模态分析 (11 modalities)
-python scripts/07e_god_mode_epigenome_crawler.py
+PYTHONPATH=. python -m pytest -q tests/clinical_agent_v0
 ```
 
-### 3. AF3结构预测Pipeline
+Live biomedical services, Azure OpenAI, AlphaGenome, Boltz, FoldX, or GROMACS
+need additional credentials, data, executables, and/or compute infrastructure.
+They are not required by the deterministic contract suite.
 
-```bash
-cd Proteo-Structure-Pipeline
-python src/phase1_smart_filter.py
-python src/phase2_af3_batch_generator.py
-python src/phase3_structural_scoring.py
+## Documentation authority
+
+Use the following order when sources disagree:
+
+1. a user-approved algorithm contract (not yet created);
+2. executable invariants and tests;
+3. implementation;
+4. current system documentation;
+5. historical reports, handoffs, comments, and generated readouts.
+
+Current navigation and architecture documents are:
+
+- [`AGENTS.md`](AGENTS.md) — repository and change-governance rules;
+- [`docs/CURRENT_SYSTEM_MAP.md`](docs/CURRENT_SYSTEM_MAP.md) — current factual
+  architecture and boundaries;
+- [`docs/VWD_HYPOTHESIS_GUIDED_AGENT_WORKFLOW_AND_EVALUATION_20260916.md`](docs/VWD_HYPOTHESIS_GUIDED_AGENT_WORKFLOW_AND_EVALUATION_20260916.md)
+  — node, state, execution, archive, and evaluation contracts;
+- [`docs/MECHANISM_GUIDED_ASYNC_GIT_WORKFLOW_20260910.md`](docs/MECHANISM_GUIDED_ASYNC_GIT_WORKFLOW_20260910.md)
+  — offline compute handoff and verified result ingestion;
+- [`protocols/vwd_mechanistic_v1/registry.json`](protocols/vwd_mechanistic_v1/registry.json)
+  — executable mechanism protocol registry.
+
+The dated documents under `docs/`, output readouts, and handoff notes are
+valuable provenance. They are not automatically current architecture authority.
+See [`docs/REPOSITORY_AUDIT_20260918.md`](docs/REPOSITORY_AUDIT_20260918.md)
+for the repository and test map.
+
+## Supporting and historical computational pipelines
+
+These assets remain in place for reproducibility and evidence production. They
+must not be confused with the current Agent graph.
+
+| Area | Main locations | Relationship to current Agent |
+|---|---|---|
+| AlphaGenome | `scripts/pipeline/`, `data/`, `results/` | Produces transcriptomic and splicing evidence consumed through adapters or evidence packages. |
+| AF3 and structural scoring | `Proteo-Structure-Pipeline/`, `structures/` | Supporting structural evidence and historical pipeline. |
+| Boltz/FoldX | `scripts/pipeline/`, `output/` | Supporting structure and interaction evidence; external runtime required. |
+| GROMACS/MD/SMD | `scripts/pipeline/`, `force_fields/`, `md_data/` | Mechanistic compute assets and reproducibility data; not the LangGraph runtime itself. |
+| Old Type-2 classifier | `scripts/agentic_vwf_classifier.py` and related evaluation scripts | Legacy/supporting classifier used by some evidence adapters; not the canonical Agent entrypoint. |
+| Legacy clinical graph | `src/vwd_clinical_agent/graph.py::build_legacy_workflow` | Retained for archive reproducibility only. |
+
+No supporting pipeline, research dataset, or historical branch was deleted by
+the repository-normalization work.
+
+## Repository layout
+
+```text
+src/vwd_clinical_agent/       current Agent implementation and tool adapters
+scripts/run_vwd_langgraph_v0.py
+                              canonical Agent CLI runner
+scripts/mechanism_*.py        mechanism task/result and Git handoff CLIs
+scripts/evaluate_mechanism_policy.py
+                              offline workflow-policy evaluator
+tests/clinical_agent_v0/      active deterministic/contract/integration tests
+protocols/vwd_mechanistic_v1/ versioned mechanism protocol registry
+mechanism_tasks/              append-only offline compute exchange surface
+scripts/pipeline/             supporting AlphaGenome/AF3/Boltz/FoldX/MD pipelines
+Proteo-Structure-Pipeline/    historical/supporting structural pipeline
+data/                         reviewed inputs and fixtures; handle as sensitive
+output/, outputs/, results/   mixed provenance and generated artifacts
+docs/                         current specs plus dated historical reports
+archived/                     explicitly archived reproducibility assets
 ```
 
----
+`output/`, `outputs/`, and `results/` are mixed-purpose historical directories.
+Do not delete or bulk-move them without a separate artifact migration plan.
 
-## 快速开始
+## Before changing the Agent
 
-### 安装
+Classify the proposed change as `DOC-ONLY`,
+`REFACTOR-NO-SEMANTIC-CHANGE`, `ALGORITHM / WORKFLOW SEMANTIC CHANGE`,
+`EVALUATION CHANGE`, or `RUNTIME / INFRA CHANGE`.
 
-```bash
-# 克隆仓库
-git clone git@github.com:LukaDD7/VWF-ETHos.git
-cd VWF-ETHos
-
-# 创建环境
-conda create -n vwf python=3.10
-conda activate vwf
-
-# 安装依赖
-pip install -r requirements.txt
-```
-
-### 使用示例
-
-```python
-from vwf_type2_analysis import predict_single
-
-# 预测单个变异
-result = predict_single(position=1437)
-print(f"预测分型: {result['predicted_subtype']}")
-print(f"置信度: {result['confidence']:.1%}")
-print(f"临床建议: {result['recommendation']}")
-```
-
-**输出**:
-```
-预测分型: type2A
-置信度: 100.0%
-临床建议: ADAMTS13切割异常，建议进行RIPA实验验证
-```
-
----
-
-## 技术文档
-
-### 详细文档
-
-| 文档 | 内容 | 链接 |
-|------|------|------|
-| **Type-2分析文档** | 完整技术流程、ML模型、生物学原理 | [Type-2-Analysis-README.md](Type-2-Analysis-README.md) |
-| **技术实现文档** | 代码详解、API参考、扩展开发 | [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md) |
-| **AlphaGenome报告** | Type-2 AlphaGenome特征分析 | [AlphaGenome_Type2_Analysis_Report.md](AlphaGenome_Type2_Analysis_Report.md) |
-| **VWF参考表说明** | Type-2变异参考表使用指南 | [VWF_Type2_AF3_Reference_Table_README.md](VWF_Type2_AF3_Reference_Table_README.md) |
-| **异步机制任务协议** | 机制假设、FHIR Task/Result、offline GPU Git handoff | [docs/MECHANISM_GUIDED_ASYNC_GIT_WORKFLOW_20260910.md](docs/MECHANISM_GUIDED_ASYNC_GIT_WORKFLOW_20260910.md) |
-
-### 代码结构
-
-```
-vwf_type2_analysis.py           # 分型预测主程序
-├── get_vwf_domain()            # 功能域映射
-├── predict_subtype_by_rules()  # 基于规则预测
-├── predict_single()            # 单个预测
-└── batch_predict()             # 批量预测
-
-scripts/
-├── 01_filter_target_vus.py     # 变异过滤
-├── 03_run_alphagenome_inference.py  # AlphaGenome API
-├── 07e_god_mode_epigenome_crawler.py # 全模态爬取
-└── ...
-
-Proteo-Structure-Pipeline/src/
-├── phase1_smart_filter.py      # 智能过滤
-├── phase2_af3_batch_generator.py # AF3批次生成
-└── phase3_structural_scoring.py  # 结构评分
-```
-
----
-
-## 分析结果
-
-### 1. Type-2分型特征
-
-| 分型 | 样本数 | AlphaGenome分数 | 主要功能域 | 预测准确率 |
-|------|--------|----------------|-----------|-----------|
-| type2A | 42 | 4.37 ± 5.85 | A3 (100%) | 75.0% |
-| type2M | 25 | 3.50 ± 0.72 | A2/D4 | 100% |
-| type2N | 20 | 5.44 ± 8.61 | A1 | 92.3% |
-| type2B | 12 | 3.40 ± 0.77 | A1 | 样本不足 |
-
-### 2. ML特征重要性
-
-```
-Position:           ████████████████████████████████████████████  97.7%
-Domain:             ████████████████████████████████████          41.5%
-PAE变化:            ████                                           4.5%
-AlphaGenome分数:    ▏                                              0.0%
-```
-
-### 3. 可视化结果
-
-- `figures/alphagenome_analysis/` - AlphaGenome特征图
-- `figures/` - 其他分析图表
-
----
-
-## 贡献指南
-
-### 如何贡献
-
-1. **Fork** 本仓库
-2. 创建 **Feature Branch** (`git checkout -b feature/AmazingFeature`)
-3. **Commit** 更改 (`git commit -m 'Add some AmazingFeature'`)
-4. **Push** 到分支 (`git push origin feature/AmazingFeature`)
-5. 提交 **Pull Request**
-
-### 报告问题
-
-请使用 [GitHub Issues](https://github.com/LukaDD7/VWF-ETHos/issues) 报告问题或请求功能。
-
-### 开发规范
-
-- 遵循 [PEP 8](https://www.python.org/dev/peps/pep-0008/) 代码规范
-- 提交前运行测试
-- 更新相关文档
-
----
-
-## 引用
-
-### 引用本项目
-
-```bibtex
-@software{vwf_ethos2026,
-  author = {LukaDD7},
-  title = {VWF-ETHos: Type-2 VWD Diagnostic System},
-  year = {2026},
-  url = {https://github.com/LukaDD7/VWF-ETHos}
-}
-```
-
-### 相关文献
-
-1. Jumper, J., et al. (2021). Highly accurate protein structure prediction with AlphaFold. *Nature*, 596(7873), 583-589.
-
-2. Sadler, J. E. (2003). Von Willebrand disease type 1: a diagnosis in search of a disease. *Blood*, 101(6), 2089-2093.
-
-3. Ginsburg, D., & Sadler, J. E. (1993). von Willebrand disease: a database of point mutations, insertions, and deletions. *Thrombosis and Haemostasis*, 69(01), 0177-0184.
-
-4. Budde, U., et al. (2006). Detailed analysis of the multimeric structure of von Willebrand factor. *Annals of Hematology*, 85(7), 433-443.
-
----
-
-## 许可证
-
-本项目采用 [MIT License](LICENSE) 许可。
-
----
-
-## 联系方式
-
-- **作者**: LukaDD7
-- **GitHub**: https://github.com/LukaDD7/VWF-ETHos
-- **邮箱**: [待添加]
-
----
-
-**最后更新**: 2026-03-24
-
-**版本**: v1.0.0
+Algorithm or workflow semantic changes must not be implemented until a
+user-approved algorithm contract, plan, invariants/tests, adversarial audit,
+and semantic diff exist. The next project phase is to write that contract; this
+normalization does not invent it.

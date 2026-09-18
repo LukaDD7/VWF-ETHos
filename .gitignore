@@ -9,6 +9,10 @@ __pycache__/
 *.pyc
 *.pyo
 *.egg*.gz
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
 
 # 临时文件
 *.tmp
@@ -17,6 +21,7 @@ __pycache__/
 *.swo
 *~
 \#*
+*.bak
 
 # 系统文件
 .DS_Store
@@ -66,6 +71,32 @@ output/vwd_clinical_agent_pilot/
 outputs/**/agent_run*/
 tmp/
 *.inspect.ndjson
+
+# Agent run archives and local checkpoint/debug state. Existing tracked
+# historical runs remain tracked; these rules prevent new runtime state.
+output/**/run_archive/
+outputs/**/run_archive/
+**/checkpoints.sqlite
+**/checkpoints.sqlite-*
+**/debug_trace.jsonl
+**/state_history.jsonl
+**/provider_calls.jsonl
+**/pending_interrupts.json
+
+# Raw simulation/runtime files created below mixed output roots. Reviewed
+# compact summaries and manifests may still be force-added deliberately.
+output/**/*.xtc
+output/**/*.trr
+output/**/*.edr
+output/**/*.tpr
+output/**/*.cpt
+outputs/**/*.xtc
+outputs/**/*.trr
+outputs/**/*.edr
+outputs/**/*.tpr
+outputs/**/*.cpt
+output/pae_cache/
+output/**/foldx_workdir*/
 
 # De-identified source workbooks may still originate from patient material.
 # Keep the local source directory out of Git; commit only reviewed fixtures.
