@@ -13,7 +13,7 @@ from src.vwd_clinical_agent.tools.fhir import FHIRBundle
 from src.vwd_clinical_agent.tools.base import ToolRequest
 from src.vwd_clinical_agent.tools.matrix import EvidenceToolMatrix
 from src.vwd_clinical_agent.tools.second_level import SecondLevelFHIRStore, SecondLevelRecord
-from src.vwd_clinical_agent.tools.online import PubMedSearchProvider
+from src.vwd_clinical_agent.tools.online import GnomADProvider, PubMedSearchProvider
 from src.vwd_clinical_agent.tools.fhir import FHIRBundle, observation
 from src.vwd_clinical_agent.evidence_analysis import analyze_evidence_conflicts
 from src.vwd_clinical_agent.run_archive import RunArchive
@@ -21,9 +21,34 @@ from src.vwd_clinical_agent.tools.full_text import PubMedFullTextSearchTool
 from src.vwd_clinical_agent.tools.mechanism import MechanismClassifierTool
 from src.vwd_clinical_agent.tools.variant_context import VWFDomainAnnotator
 from src.vwd_clinical_agent.subtype_tendency import infer_subtype_tendency
-from src.vwd_clinical_agent.azure import DeterministicLLMProvider
+from src.vwd_clinical_agent.azure import AzureOpenAIProvider, DeterministicLLMProvider
+from src.vwd_clinical_agent.schemas import EvidenceItem, utc_now
 from src.vwd_clinical_agent.graph import build_workflow
 from src.vwd_clinical_agent.workbook import LocalWorkbookProvider
+
+
+def test_online_component_preserves_fhir_value_types() -> None:
+    from src.vwd_clinical_agent.tools.online import _component
+
+    assert _component("score", 0.7)["valueQuantity"] == {"value": 0.7}
+    assert _component("available", False)["valueBoolean"] is False
+    assert "dataAbsentReason" in _component("expert_panel", None)
+    assert "valueQuantity" not in _component("version", {"version": "v1"})
+    assert _component("version", {"version": "v1"})["valueString"] == '{"version": "v1"}'
+
+
+@pytest.mark.parametrize(
+    ("xml", "expected"),
+    [
+        ("<article><front><abstract>Abstract only</abstract></front></article>", None),
+        ("<article><front>Author</front><body><p>Actual results</p></body><back>References</back></article>", "Actual results"),
+        ("not xml", None),
+    ],
+)
+def test_pmc_full_text_requires_article_body(monkeypatch, xml, expected) -> None:
+    provider = PubMedSearchProvider()
+    monkeypatch.setattr(provider, "request_json", lambda *args, **kwargs: (200, {"raw": xml}, 0))
+    assert provider._efetch_pmc_full_text("5649964") == expected
 
 
 def test_second_level_rejects_action_outside_fhir_space() -> None:
@@ -67,7 +92,7 @@ def test_evidence_matrix_blocks_without_second_level_report() -> None:
 
 def test_graph_auto_environment_marks_tests_unavailable_and_continues() -> None:
     cases, _ = LocalWorkbookProvider(ROOT / "data/clinical_agent_pilot/vwd_agentic_workflow_deidentified_v3.xlsx").load_cases()
-    case = next(item for item in cases if item.patient_id == "CASE_001")
+    case = next(item for item in cases if item.source_lookup_id == "CASE_001")
     graph = build_workflow(DeterministicLLMProvider())
     result = graph.invoke(
         {
@@ -79,20 +104,15 @@ def test_graph_auto_environment_marks_tests_unavailable_and_continues() -> None:
             "second_level_environment": "auto_unavailable",
         }
     )
-    assert result["second_level_status"] == "not_available"
-    bundle = result["second_level_bundle"]
-    requests = bundle.resources("ServiceRequest")
-    tasks = bundle.resources("Task")
-    assert requests and all(request["status"] == "revoked" for request in requests)
-    assert tasks and all(task["status"] == "rejected" for task in tasks)
-    assert bundle.resources("Observation") == []
-    assert any(report["status"] == "final" for report in bundle.resources("DiagnosticReport"))
+    assert result["second_level_status"] == "not_observed"
+    assert result.get("second_level_bundle") is None
+    assert all(action.action_code == "EXPERT_REVIEW" for action in result["recommended_actions"])
     assert result["status"] == "completed"
 
 
-def test_gene_first_flow_limits_second_level_actions() -> None:
+def test_input_stage_does_not_assign_subtype_from_first_level_rules() -> None:
     cases, _ = LocalWorkbookProvider(ROOT / "data/clinical_agent_pilot/vwd_agentic_workflow_deidentified_v3.xlsx").load_cases()
-    case = next(item for item in cases if item.patient_id == "CASE_001")
+    case = next(item for item in cases if item.source_lookup_id == "CASE_001")
     graph = build_workflow(DeterministicLLMProvider())
     result = graph.invoke(
         {
@@ -104,11 +124,9 @@ def test_gene_first_flow_limits_second_level_actions() -> None:
             "second_level_environment": "auto_unavailable",
         }
     )
-    actions = [action.action_code for action in result["recommended_actions"]]
-    assert len(actions) <= 3
-    assert "VWF_MULTIMER" in actions
-    assert "VWF_CB" in actions
-    assert "DDAVP_0_1_4H" not in actions
+    assert result["pre_genetic_hypotheses"] == []
+    assert result["candidate_subtypes"] == []
+    assert result["input_preparation_audit"]["subtype_rules_applied"] == 0
 
 
 def test_code_as_search_policy_rejects_unapproved_operation() -> None:
@@ -199,6 +217,61 @@ def test_pubmed_efetch_xml_parser_extracts_abstract_and_doi() -> None:
     assert articles[0]["doi"] == "10.1000/test"
 
 
+def test_gnomad_variant_not_found_is_not_an_execution_error(monkeypatch) -> None:
+    provider = GnomADProvider()
+    monkeypatch.setattr(
+        provider,
+        "request_json",
+        lambda *args, **kwargs: (
+            200,
+            {"errors": [{"message": "Variant not found"}], "data": {"variant": None}},
+            0,
+        ),
+    )
+    response = provider.invoke(
+        ToolRequest(
+            operation="population_frequency",
+            patient_id="CASE_TEST",
+            variant_id="CASE_TEST",
+            parameters={"chrom": "chr12", "pos": 6019472, "ref": "C", "alt": "T"},
+        )
+    )
+    assert response.status == "not_found"
+    assert response.diagnostics == []
+
+
+def test_azure_uses_large_configured_budget_and_rejects_truncation_without_retry(monkeypatch) -> None:
+    calls: list[dict] = []
+
+    class Response:
+        status_code = 200
+        text = ""
+
+        @staticmethod
+        def json() -> dict:
+            return {
+                "choices": [
+                    {"finish_reason": "length", "message": {"content": '{"summary":"cut'}}
+                ]
+            }
+
+    def fake_post(*args, **kwargs):
+        calls.append(kwargs["json"])
+        return Response()
+
+    monkeypatch.setattr("src.vwd_clinical_agent.azure.httpx.post", fake_post)
+    provider = AzureOpenAIProvider(
+        endpoint="https://example.openai.azure.com",
+        api_key="test",
+        deployment="gpt-test",
+        max_completion_tokens=8192,
+    )
+    with pytest.raises(ValueError, match="no automatic paid retry"):
+        provider.complete_json("system", "{}")
+    assert len(calls) == 1
+    assert calls[0]["max_completion_tokens"] == 8192
+
+
 def test_conflict_analyzer_detects_classification_frequency_conflict() -> None:
     bundle = FHIRBundle.of(
         [
@@ -248,6 +321,32 @@ def _run_archive_assertions(tmp_path: str) -> None:
             "opinion": "test",
             "candidate_subtypes": ["type_2_candidate"],
             "supporting_evidence": ["Observation/test"],
+            "computational_assessments": [
+                {
+                    "source_name": "md computational result",
+                    "evidence_ref": "Observation/md",
+                    "signal_assessment": "context_only",
+                    "confidence": "low",
+                    "observed_result": "md.test case rmsd=2.0 nm",
+                    "reference_comparison": "matched WT rmsd=1.0 nm; case-minus-WT=1.0 nm",
+                    "mechanism_interpretation": "Higher RMSD may indicate greater mobility but is not a functional assay.",
+                }
+            ],
+                "md_layer_assessments": [
+                    {
+                        "evidence_ref": "Observation/md",
+                        "measurement_code": "md.test",
+                    "status": "available",
+                    "comparison_kind": "case_vs_matched_wt",
+                    "case_value": {"rmsd_nm": 2.0},
+                    "reference_value": {"rmsd_nm": 1.0},
+                    "observed_difference": {"rmsd_nm": 1.0},
+                    "physical_meaning": "Backbone deviation after alignment.",
+                    "mechanism_interpretation": "Greater deviation may indicate increased mobility.",
+                    "mechanism_contribution": "context_only",
+                    "confidence": "low",
+                }
+            ],
             "missing_information": ["RIPA"],
             "limitations": ["Second level unavailable"],
         },
@@ -258,6 +357,12 @@ def _run_archive_assertions(tmp_path: str) -> None:
     assert (case_dir / "final_state.json").exists()
     assert (case_dir / "final_report.json").exists()
     assert (case_dir / "final_report.md").exists()
+    report = (case_dir / "final_report.md").read_text()
+    assert "**Observed data**" in report
+    assert "| `rmsd_nm` | 2 | 1 | 1 |" in report
+    assert "**Mechanistic interpretation (hypothesis):**" in report
+    assert report.count("Mechanistic interpretation (hypothesis)") == 1
+    assert "## Evidence references" in report
 
 
 def test_full_text_search_extracts_diverse_clinical_excerpts() -> None:
@@ -389,3 +494,46 @@ def test_subtype_tendency_ignores_distant_literature_keyword() -> None:
     )
     assert tendencies[0].subtype_label == "type_2_vwd"
     assert all(item.subtype_label != "type_2B" for item in tendencies)
+
+
+def test_mechanism_direction_is_elevated_only_when_external_direction_is_missing() -> None:
+    mechanism_item = EvidenceItem(
+        source="boltz_mechanism_classifier",
+        source_record_id="mechanism-test",
+        query="V1316M",
+        retrieved_at=utc_now(),
+        source_version="test",
+        supports=["2B"],
+        conclusion="Directional mechanism support",
+        evidence_level="mechanism_model",
+    )
+    no_external = infer_subtype_tendency(
+        fhir_bundle=FHIRBundle(),
+        ratio=None,
+        candidate_subtypes=["unresolved"],
+        evidence_items=[mechanism_item],
+    )
+    assert no_external[0].subtype_label == "type_2B"
+    assert no_external[0].score == 1.4
+    assert "elevated" in no_external[0].rationale
+
+    curated = FHIRBundle.of(
+        [
+            observation(
+                observation_id="clingen",
+                patient_id="CASE_TEST",
+                display="ClinGen expert variant classification",
+                value="Pathogenic",
+                components=[{"code": {"text": "condition"}, "valueString": "von Willebrand disease type 2B"}],
+            )
+        ]
+    )
+    with_external = infer_subtype_tendency(
+        fhir_bundle=curated,
+        ratio=None,
+        candidate_subtypes=["type_2_candidate"],
+        evidence_items=[mechanism_item],
+    )
+    type2b = next(item for item in with_external if item.subtype_label == "type_2B")
+    assert type2b.score == 2.5
+    assert "supportive only" in type2b.rationale

@@ -506,6 +506,8 @@ def test_langgraph_subworkflow_interrupts_and_resumes_after_result(tmp_path: Pat
     request = store.load_request(task_id, registry)
     result = completed_result(request, registry)
     store.accept_result(result, request, registry)
+    preingested = store.ingest_result(result, request, registry, artifact_root=repo)
+    assert json.loads(preingested.read_text(encoding="utf-8"))["timestamp"] == result.completed_at
     resumed = graph.invoke(Command(resume={"result_available": True}), config)
     assert resumed["mechanism_compute_status"] == "ingested"
     assert resumed["result_status"] == "completed"
