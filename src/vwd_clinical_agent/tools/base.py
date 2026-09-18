@@ -123,7 +123,7 @@ class ToolRegistry:
                 output=FHIRBundle.of([operation_outcome("error", "not-found", f"Unknown tool: {tool_name}")]),
                 diagnostics=[f"Unknown tool: {tool_name}"],
             )
-        key = sha256(f"{tool.name}|{request.model_dump_json()}".encode("utf-8")).hexdigest()
+        key = sha256(f"{tool.name}|{tool.version}|{request.model_dump_json()}".encode("utf-8")).hexdigest()
         cache_path = self.cache_dir / f"{key}.json" if self.cache_dir else None
         if cache_path and cache_path.exists():
             try:

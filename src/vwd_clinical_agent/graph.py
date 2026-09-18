@@ -3,12 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import re
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
 
-from .azure import LLMProvider
+from .azure import DeterministicLLMProvider, LLMProvider
 from .tools.fhir import FHIRBundle
 from .tools.matrix import EvidenceToolMatrix
 from .tools.computational_panel import LocalComputationalPanelProvider
@@ -93,6 +93,24 @@ def _mechanism_analysis(state: VWDWorkflowState) -> str:
     tendencies = state.get("subtype_tendencies", [])
     actions = state.get("recommended_actions", [])
     missing = state.get("evidence_missing", [])
+    bundle = state.get("fhir_evidence_bundle")
+    curated_subtype_evidence = False
+    if isinstance(bundle, FHIRBundle):
+        for observation in bundle.resources("Observation"):
+            name = (observation.get("code") or {}).get("text", "")
+            if name not in {"ClinVar clinical significance", "ClinGen expert variant classification"}:
+                continue
+            components = {
+                (component.get("code") or {}).get("text"): component.get("valueString", "")
+                for component in observation.get("component", [])
+            }
+            condition = str(components.get("condition", "")).casefold()
+            if any(f"type {subtype}" in condition or f"type{subtype}" in condition for subtype in ("2a", "2b", "2m", "2n")):
+                curated_subtype_evidence = True
+                break
+    mechanism_priority_elevated = (
+        not curated_subtype_evidence and state.get("second_level_status") != "observed"
+    )
 
     lines: list[str] = []
     lines.append("### 1. 临床与实验室表型")
@@ -134,7 +152,13 @@ def _mechanism_analysis(state: VWDWorkflowState) -> str:
         )
 
     lines.append("")
-    lines.append("### 3. AI 机制证据")
+    role_label = "主要研究线索" if mechanism_priority_elevated else "补充证据"
+    lines.append(f"### 3. AI 机制证据（{role_label}）")
+    if mechanism_priority_elevated:
+        lines.append(
+            "当前缺少可直接定向分型的专家数据库或实测二级功能证据，因此提高机制模型在研究排序中的权重；"
+            "它仍不能替代临床分型或专家复核。"
+        )
     computational_sources = {
         "alphagenome_existing_panel",
         "alphagenome_full_profile",
@@ -717,7 +741,10 @@ def apply_type2_clingen_acmg(state: VWDWorkflowState) -> dict[str, Any]:
             SafetyFlag(
                 code="type2_guideline_provider_not_enabled",
                 severity="critical",
-                message="ClinGen/ACMG type-2 rule provider is not enabled in V0 offline mode.",
+                message=(
+                    "The VWD-specific ClinGen/ACMG rule engine is not enabled; "
+                    "live ClinGen eRepo classification lookup may still be available."
+                ),
             )
         )
     return {
@@ -785,24 +812,58 @@ def synthesize_opinion(state: VWDWorkflowState, llm_provider: LLMProvider) -> di
         },
         ensure_ascii=False,
     )
-    result = llm_provider.complete_json(system_prompt, user_prompt)
+    provider_calls: list[dict[str, Any]] = []
+    fallback_flag: SafetyFlag | None = None
+    active_provider: LLMProvider = llm_provider
+    try:
+        result = llm_provider.complete_json(system_prompt, user_prompt)
+    except Exception as exc:
+        if isinstance(llm_provider, DeterministicLLMProvider):
+            raise
+        diagnostic = f"{type(exc).__name__}: {exc}"
+        provider_calls.append(
+            {
+                "provider": llm_provider.name,
+                "version": llm_provider.version,
+                "deployment": getattr(llm_provider, "deployment", None),
+                "case_id": state["case"].patient_id,
+                "status": "fallback",
+                "json_mode_valid": False,
+                "diagnostics": [diagnostic],
+                "automatic_retry": False,
+            }
+        )
+        active_provider = DeterministicLLMProvider()
+        result = active_provider.complete_json(system_prompt, user_prompt)
+        fallback_flag = SafetyFlag(
+            code="llm_json_fallback",
+            severity="warning",
+            message=(
+                "The configured LLM did not return valid complete JSON; no paid retry was attempted, "
+                "and the deterministic mechanism summary was used."
+            ),
+        )
     summary = str(result.get("summary", ""))
     abstention = result.get("abstention", True)
     expert_review = result.get("expert_review_required", True)
     call = {
-        "provider": llm_provider.name,
-        "version": llm_provider.version,
-        "deployment": getattr(llm_provider, "deployment", None),
+        "provider": active_provider.name,
+        "version": active_provider.version,
+        "deployment": getattr(active_provider, "deployment", None),
         "case_id": state["case"].patient_id,
         "status": "ok",
         "json_mode_valid": isinstance(result, dict),
     }
-    return {
+    provider_calls.append(call)
+    update: dict[str, Any] = {
         "llm_summary": summary,
-        "llm_provider": llm_provider.name,
-        "provider_calls": [call],
-        "trace": [_trace(state, "synthesize_opinion", provider=llm_provider.name, abstention=abstention, expert_review=expert_review)],
+        "llm_provider": active_provider.name + ("_fallback" if fallback_flag else ""),
+        "provider_calls": provider_calls,
+        "trace": [_trace(state, "synthesize_opinion", provider=active_provider.name, fallback=bool(fallback_flag), abstention=abstention, expert_review=expert_review)],
     }
+    if fallback_flag:
+        update["safety_flags"] = list(state.get("safety_flags", [])) + [fallback_flag]
+    return update
 
 
 def safety_conflict_gate(state: VWDWorkflowState) -> dict[str, Any]:
@@ -965,7 +1026,7 @@ def terminal_waiting(state: VWDWorkflowState) -> dict[str, Any]:
     }
 
 
-def build_workflow(
+def build_legacy_workflow(
     llm_provider: LLMProvider,
     evidence_tool_matrix: EvidenceToolMatrix | None = None,
     computational_panel_provider: LocalComputationalPanelProvider | None = None,
@@ -1038,3 +1099,41 @@ def build_workflow(
     graph.add_edge("package_final_opinion", END)
     graph.add_edge("terminal_waiting", END)
     return graph.compile(checkpointer=checkpointer)
+
+
+def build_workflow(
+    llm_provider: LLMProvider,
+    evidence_tool_matrix: EvidenceToolMatrix | None = None,
+    computational_panel_provider: LocalComputationalPanelProvider | None = None,
+    checkpointer: Any | None = None,
+    *,
+    mechanism_execution_mode: Literal["skip", "replay", "async"] = "skip",
+    mechanism_result_provider: Any | None = None,
+    mechanism_async_workflow: Any | None = None,
+    mechanism_registry_path: str | Path | None = None,
+    mechanism_artifact_root: str | Path | None = None,
+) -> Any:
+    """Build the active hypothesis-guided workflow.
+
+    The legacy fine-grained V0 graph remains available as
+    ``build_legacy_workflow`` for archive reproducibility. New runs create a
+    competing mechanism space before acquisition, revise it after acquisition,
+    make a backend-independent value-of-information decision, optionally ingest
+    a protocol-conformant result, and only then produce the clinical report.
+    """
+    from .mechanistic_tasks import DEFAULT_REGISTRY_PATH
+    from .workflow_v1 import build_hypothesis_guided_workflow
+
+    return build_hypothesis_guided_workflow(
+        llm_provider,
+        evidence_tool_matrix=evidence_tool_matrix,
+        computational_panel_provider=computational_panel_provider,
+        mechanism_execution_mode=mechanism_execution_mode,
+        mechanism_result_provider=mechanism_result_provider,
+        mechanism_async_workflow=mechanism_async_workflow,
+        mechanism_registry_path=str(mechanism_registry_path or DEFAULT_REGISTRY_PATH),
+        mechanism_artifact_root=(
+            str(mechanism_artifact_root) if mechanism_artifact_root is not None else None
+        ),
+        checkpointer=checkpointer,
+    )

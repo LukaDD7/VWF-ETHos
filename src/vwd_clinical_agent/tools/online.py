@@ -3,6 +3,7 @@ from __future__ import annotations
 from hashlib import sha256
 from typing import Any
 import json
+import math
 import os
 from urllib.parse import quote
 import time
@@ -55,12 +56,21 @@ class HTTPMixin:
 
 
 def _component(code: str, value: Any, display: str | None = None) -> dict[str, Any]:
-    return {
-        "code": {"text": display or code},
-        "valueString" if isinstance(value, str) else "valueQuantity": (
-            value if isinstance(value, str) else {"value": value}
-        ),
-    }
+    component: dict[str, Any] = {"code": {"text": display or code}}
+    if value is None or (isinstance(value, float) and not math.isfinite(value)):
+        component["dataAbsentReason"] = {"coding": [{
+            "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason", "code": "unknown"
+        }]}
+    elif isinstance(value, bool):
+        component["valueBoolean"] = value
+    elif isinstance(value, (int, float)):
+        component["valueQuantity"] = {"value": value}
+    elif isinstance(value, str):
+        component["valueString"] = value
+    else:
+        # Provider metadata objects are not numeric measurements.
+        component["valueString"] = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return component
 
 
 class EnsemblVariantNormalizer(HTTPMixin, BaseBiomedicalTool):
@@ -214,7 +224,19 @@ class GnomADProvider(HTTPMixin, BaseBiomedicalTool):
         status, payload, retries = self.request_json(
             "POST", self.endpoint, json_payload={"query": query, "variables": variables}
         )
-        if status != 200 or payload.get("errors"):
+        if status != 200:
+            raise RuntimeError(f"gnomAD returned HTTP {status}: {payload}")
+        errors = payload.get("errors") or []
+        if errors:
+            messages = [str(error.get("message", "")) for error in errors if isinstance(error, dict)]
+            if messages and all("variant not found" in message.casefold() for message in messages):
+                return [
+                    operation_outcome(
+                        "information",
+                        "not-found",
+                        f"Variant absent from {variables['dataset']}; absence is not automatically benign evidence",
+                    )
+                ], "not_found"
             raise RuntimeError(f"gnomAD returned HTTP {status}: {payload}")
         variant = payload.get("data", {}).get("variant")
         if not variant:
@@ -287,7 +309,7 @@ def _stringify_evidence_links(value: Any) -> str:
 
 class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
     name = "pubmed_eutils"
-    version = "ncbi-eutils-v2"
+    version = "ncbi-eutils-v3-body-only"
     endpoint = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
     api_key = os.getenv("NCBI_API_KEY")
     email = os.getenv("PUBMED_EMAIL", "research@example.org")
@@ -296,10 +318,23 @@ class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
         query = request.parameters.get("query") or self._default_query(request)
         retmax = int(request.parameters.get("retmax", 5))
         include_full_text = bool(request.parameters.get("include_full_text", False))
-        articles, query_used = self._search_with_fallback(str(query), retmax)
+        # One agent call executes exactly one semantic query. HTTP transport may
+        # retry internally, but broadening/refining the biomedical question is
+        # deliberately left visible to the acquisition agent and audit trail.
+        query_used = str(query)
+        ids = self._esearch(query_used, retmax)
+        articles = self._efetch(ids) if ids else []
         if not articles:
             return [operation_outcome("information", "not-found", "No PubMed articles matched the query")], "not_found"
         resources: list[FHIRResource] = []
+        enriched_articles: list[tuple[dict[str, Any], str | None, str | None, list[str]]] = []
+        variant_terms = [
+            str(value)
+            for key, value in request.parameters.items()
+            if key in {"hgvs_p", "hgvs_c", "rsid"} and value
+        ]
+        variant_terms.extend(str(value) for value in request.parameters.get("variant_aliases", []) if value)
+        variant_terms = list(dict.fromkeys(variant_terms))
         for article in articles:
             uid = article["pmid"]
             full_text = None
@@ -308,17 +343,18 @@ class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
                 pmc_id = self._elink_pmc(uid)
                 if pmc_id:
                     full_text = self._efetch_pmc_full_text(pmc_id)
-            variant_terms = [
-                str(value)
-                for key, value in request.parameters.items()
-                if key in {"hgvs_p", "hgvs_c", "rsid"} and value
-            ]
             searchable_text = " ".join(
                 [article.get("title", ""), article.get("abstract", ""), full_text or ""]
             ).casefold()
             matched_terms = [term for term in variant_terms if term.casefold() in searchable_text]
+            enriched_articles.append((article, pmc_id, full_text, matched_terms))
+
+        variant_specific_count = sum(bool(item[3]) for item in enriched_articles)
+        full_text_count = sum(bool(item[2]) for item in enriched_articles)
+        for article, pmc_id, full_text, matched_terms in enriched_articles:
+            uid = article["pmid"]
             variant_specific = bool(matched_terms)
-            search_strategy = "exact_variant" if query_used == str(query) else "gene_disease_subtype_fallback"
+            search_strategy = "variant_specific" if variant_specific_count else "context_only"
             resource = FHIRResource(
                 resourceType="DocumentReference",
                 id=f"pubmed-{uid}",
@@ -339,6 +375,9 @@ class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
                     {"url": "https://vwf-ethos.org/StructureDefinition/pub-matched-terms", "valueString": "; ".join(matched_terms)},
                     {"url": "https://vwf-ethos.org/StructureDefinition/pub-search-strategy", "valueString": search_strategy},
                     {"url": "https://vwf-ethos.org/StructureDefinition/pub-query-used", "valueString": query_used},
+                    {"url": "https://vwf-ethos.org/StructureDefinition/pub-query-hit-count", "valueInteger": len(enriched_articles)},
+                    {"url": "https://vwf-ethos.org/StructureDefinition/pub-query-variant-specific-hit-count", "valueInteger": variant_specific_count},
+                    {"url": "https://vwf-ethos.org/StructureDefinition/pub-query-full-text-hit-count", "valueInteger": full_text_count},
                 ],
             )
             resources.append(resource)
@@ -354,22 +393,11 @@ class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
     def _default_query(self, request: ToolRequest) -> str:
         protein = request.parameters.get("hgvs_p")
         cdna = request.parameters.get("hgvs_c")
-        terms = [term for term in (protein, cdna) if term]
-        return '("von Willebrand factor" OR VWF)' + (f" AND ({' OR '.join(terms)})" if terms else "")
-
-    def _search_with_fallback(self, exact_query: str, retmax: int) -> tuple[list[dict[str, Any]], str]:
-        queries = [
-            exact_query,
-            self._broad_query(exact_query),
-        ]
-        for query in dict.fromkeys(queries):
-            ids = self._esearch(query, retmax)
-            if not ids:
-                continue
-            articles = self._efetch(ids)
-            if articles:
-                return articles, query
-        return [], exact_query
+        rsid = request.parameters.get("rsid")
+        terms = [str(term) for term in (protein, cdna, rsid) if term]
+        variant_block = " OR ".join(f'"{term}"[Title/Abstract]' for term in terms)
+        gene_block = '(VWF[Title/Abstract] OR "von Willebrand"[Title/Abstract])'
+        return f"({variant_block}) AND {gene_block}" if variant_block else gene_block
 
     def _esearch(self, query: str, retmax: int) -> list[str]:
         params = {
@@ -444,18 +472,18 @@ class PubMedSearchProvider(HTTPMixin, BaseBiomedicalTool):
             import xml.etree.ElementTree as ET
 
             root = ET.fromstring(raw_xml)
-            return "\n".join(part.strip() for part in root.itertext() if part.strip())
+            bodies = root.findall(".//body")
+            if root.tag == "body":
+                bodies.insert(0, root)
+            # PMC may return front matter + abstract without a licensed article
+            # body. That is not full text; never label it as such, and exclude
+            # author metadata/reference lists from the searchable body corpus.
+            body_text = "\n".join(
+                part.strip() for body in bodies for part in body.itertext() if part.strip()
+            )
+            return body_text or None
         except ET.ParseError:
-            return raw_xml or None
-
-    def _broad_query(self, exact_query: str) -> str:
-        return (
-            '("von Willebrand factor"[Title/Abstract] OR VWF[Title/Abstract]) '
-            'AND ("von Willebrand disease"[MeSH Terms] OR "von Willebrand disease"[Title/Abstract]) '
-            'AND (variant OR mutation OR missense) '
-            'AND ("type 2"[Title/Abstract] OR 2A[Title/Abstract] OR 2B[Title/Abstract] '
-            'OR 2M[Title/Abstract] OR 2N[Title/Abstract])'
-        )
+            return None
 
     def _parse_efetch_xml(self, xml_text: str) -> list[dict[str, Any]]:
         import xml.etree.ElementTree as ET

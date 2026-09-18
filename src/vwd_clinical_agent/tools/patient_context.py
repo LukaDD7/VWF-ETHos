@@ -53,15 +53,16 @@ class PatientContextFHIRProvider:
                     "High-dose ristocetin platelet aggregation",
                     context.high_dose_ristocetin,
                 ),
+                self._observed_value_observation(
+                    case.patient_id,
+                    "Low-dose ristocetin platelet aggregation",
+                    context.low_dose_ristocetin,
+                ),
                 self._text_observation(case.patient_id, "Reported symptoms", context.symptoms),
                 self._text_observation(case.patient_id, "Family history", context.family_history),
                 self._text_observation(case.patient_id, "Prior treatment", context.prior_treatment),
                 self._text_observation(case.patient_id, "Comorbidity", context.comorbidity),
-                self._text_observation(
-                    case.patient_id,
-                    "Interpretation constraints",
-                    " | ".join(context.interpretation_constraints),
-                ),
+                self._text_observation(case.patient_id, "Parental phenotype", context.parental_phenotype),
                 self._text_observation(
                     case.patient_id,
                     "DDAVP reported response",
@@ -69,6 +70,23 @@ class PatientContextFHIRProvider:
                 ),
             ]
         )
+        for variant in case.variants:
+            components = [
+                {"code": {"text": "gene"}, "valueString": variant.gene},
+                {"code": {"text": "variant_index"}, "valueInteger": variant.variant_index},
+                {"code": {"text": "hgvs_c"}, "valueString": variant.hgvs_c or "not_recorded"},
+                {"code": {"text": "hgvs_p"}, "valueString": variant.hgvs_p or "not_recorded"},
+                {"code": {"text": "zygosity"}, "valueString": variant.zygosity or "not_recorded"},
+            ]
+            resources.append(
+                observation(
+                    observation_id=f"context-genomic-variant-{variant.variant_index}",
+                    patient_id=case.patient_id,
+                    display="Input genomic variant",
+                    value=variant.hgvs_c or variant.hgvs_p or "not_recorded",
+                    components=components,
+                )
+            )
         return FHIRBundle.of(resources)
 
     @staticmethod
@@ -89,6 +107,14 @@ class PatientContextFHIRProvider:
         value: ObservedValue,
     ) -> FHIRResource:
         components: list[dict[str, Any]] = []
+        for key in ("method", "source_number_format", "normalization_note", "raw"):
+            field = getattr(value, key)
+            if field:
+                components.append({"code": {"text": key}, "valueString": field})
+        if value.reagent_concentration_mg_ml is not None:
+            components.append({"code": {"text": "reagent_concentration"},
+                               "valueQuantity": {"value": value.reagent_concentration_mg_ml,
+                                                 "unit": "mg/mL", "system": "http://unitsofmeasure.org", "code": "mg/mL"}})
         if value.unit:
             components.append({"code": {"text": "unit"}, "valueString": value.unit})
         if value.reference_range:

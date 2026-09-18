@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any, Iterable
 
 from ..schemas import EvidenceItem, VariantContext
@@ -31,6 +32,10 @@ SOURCE_CATEGORIES = {
         "md_targeted_panel",
     },
 }
+
+COMPUTATIONAL_MEASUREMENT_SYSTEM = (
+    "https://vwf-ethos.org/CodeSystem/computational-measurement"
+)
 
 
 class ComputationalPanelFHIRProvider:
@@ -132,6 +137,78 @@ class ComputationalPanelFHIRProvider:
             components.append(
                 {"code": {"text": "confidence"}, "valueQuantity": {"value": item.confidence}}
             )
+        payload = item.computational_payload
+        if payload:
+            components.extend(
+                [
+                    {
+                        "code": {"text": "computational-payload-schema"},
+                        "valueString": str(payload.get("schema", "")),
+                    },
+                    {
+                        "code": {"text": "computational-evidence-scope"},
+                        "valueString": str(payload.get("scope", "")),
+                    },
+                    {
+                        "code": {"text": "batch-statistics-included"},
+                        "valueBoolean": bool(payload.get("batch_statistics_included", False)),
+                    },
+                ]
+            )
+            semantics_source = payload.get("official_semantics_source")
+            if payload.get("prediction_provenance"):
+                components.append({"code": {"text": "prediction-provenance"},
+                                   "valueString": json.dumps(payload["prediction_provenance"], ensure_ascii=False)})
+            if semantics_source:
+                components.append(
+                    {
+                        "code": {"text": "official-semantics-source"},
+                        "valueUrl": str(semantics_source),
+                    }
+                )
+            for measurement in payload.get("measurements", []):
+                if not isinstance(measurement, dict):
+                    continue
+                code = str(measurement.get("code") or "computational.measurement")
+                components.append(
+                    {
+                        "code": {
+                            "coding": [
+                                {
+                                    "system": COMPUTATIONAL_MEASUREMENT_SYSTEM,
+                                    "code": code,
+                                    "display": code.replace(".", " "),
+                                }
+                            ],
+                            "text": code,
+                        },
+                        "valueString": json.dumps(
+                            {key: value for key, value in measurement.items() if key != "code"},
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                        ),
+                    }
+                )
+            for excluded in payload.get("excluded_layers", []):
+                if not isinstance(excluded, dict):
+                    continue
+                code = str(excluded.get("code") or "computational.excluded")
+                components.append(
+                    {
+                        "code": {
+                            "coding": [
+                                {
+                                    "system": COMPUTATIONAL_MEASUREMENT_SYSTEM,
+                                    "code": code,
+                                    "display": f"Excluded {code}",
+                                }
+                            ],
+                            "text": f"excluded:{code}",
+                        },
+                        "valueString": json.dumps(excluded, ensure_ascii=False, sort_keys=True),
+                    }
+                )
         return observation(
             observation_id=stable_id(
                 "computational-result",

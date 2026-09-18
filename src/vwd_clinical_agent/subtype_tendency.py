@@ -17,6 +17,31 @@ def infer_subtype_tendency(
     refs: dict[str, set[str]] = defaultdict(set)
     reasons: dict[str, list[str]] = defaultdict(list)
     seen_literature: set[str] = set()
+    observations = fhir_bundle.resources("Observation")
+
+    def components_for(observation: dict) -> dict[str, object]:
+        return {
+            (component.get("code") or {}).get("text"): _component_value(component)
+            for component in observation.get("component", [])
+        }
+
+    curated_subtype_evidence = False
+    functional_discriminator_evidence = False
+    for observation in observations:
+        name = (observation.get("code") or {}).get("text", "")
+        components = components_for(observation)
+        if name in {"ClinVar clinical significance", "ClinGen expert variant classification"}:
+            condition = str(components.get("condition", "")).casefold()
+            curated_subtype_evidence |= any(
+                f"type {subtype}" in condition or f"type{subtype}" in condition
+                for subtype in ("2a", "2b", "2m", "2n")
+            )
+        if name in {"Literature RIPA evidence", "Literature VWF multimer evidence"}:
+            functional_discriminator_evidence |= (
+                str(components.get("variant_specific", "")).casefold() == "true"
+                and str(components.get("variant_linked", "")).casefold() == "true"
+            )
+    mechanism_priority_elevated = not curated_subtype_evidence and not functional_discriminator_evidence
 
     def add(label: str, amount: float, reason: str, ref: str = "") -> None:
         scores[label] += amount
@@ -46,20 +71,19 @@ def infer_subtype_tendency(
                 "2N": "type_2N",
             }.get(label)
             if subtype:
+                amount = 1.4 if mechanism_priority_elevated else 0.5
+                role = "elevated because external directional evidence is missing" if mechanism_priority_elevated else "supportive only because external directional evidence is available"
                 add(
                     subtype,
-                    1.0,
-                    "Boltz/structure mechanism classifier provides research-only directional support",
+                    amount,
+                    f"Boltz/structure mechanism classifier provides research-only directional support ({role})",
                     item.source_record_id,
                 )
 
-    for observation in fhir_bundle.resources("Observation"):
+    for observation in observations:
         name = (observation.get("code") or {}).get("text", "")
         ref = f"Observation/{observation['id']}"
-        components = {
-            (component.get("code") or {}).get("text"): _component_value(component)
-            for component in observation.get("component", [])
-        }
+        components = components_for(observation)
         value = observation.get("valueString") or str((observation.get("valueQuantity") or {}).get("value") or "")
         value_lower = value.casefold()
         literature_specific = (
@@ -85,11 +109,16 @@ def infer_subtype_tendency(
             prediction = value_lower
             confidence = _component_float(components.get("confidence"))
             if prediction in {"2a", "2b", "2m", "2n"}:
-                amount = 1.5 if confidence is not None and confidence >= 0.7 else 0.6
+                if mechanism_priority_elevated:
+                    amount = 1.5 if confidence is not None and confidence >= 0.7 else 1.0
+                    role = "elevated because external directional evidence is missing"
+                else:
+                    amount = 0.6
+                    role = "supportive only because external directional evidence is available"
                 add(
                     f"type_{prediction.upper()}",
                     amount,
-                    f"Mechanism model predicts type {prediction.upper()} with confidence {confidence if confidence is not None else 'unknown'}",
+                    f"Mechanism model predicts type {prediction.upper()} with confidence {confidence if confidence is not None else 'unknown'} ({role})",
                     ref,
                 )
 

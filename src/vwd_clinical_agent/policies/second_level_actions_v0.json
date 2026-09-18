@@ -23,7 +23,7 @@
   ],
   "discriminators": {
     "COMPLETE_FIRST_LEVEL": "Complete the missing first-level result before interpretation.",
-    "RIPA": "Distinguish enhanced platelet-dependent binding (type 2B or platelet-type VWD).",
+    "RIPA": "Request low-dose RIPA with ristocetin concentration, method, reference range, and mixing study when available; distinguish type 2B from platelet-type VWD. A recorded high-dose ristocetin result does not replace this discriminator.",
     "VWF_MULTIMER": "Distinguish loss of high-molecular-weight multimers from quantitative deficiency.",
     "VWF_CB": "Provide a functional binding readout that can expose a qualitative VWF defect.",
     "VWF_FVIIIB": "Assess FVIII-binding capacity when type 2N is plausible.",

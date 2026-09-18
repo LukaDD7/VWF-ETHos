@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 import json
 import os
@@ -37,6 +38,60 @@ def compact_missense(hgvs_p: str | None) -> str | None:
     return f"{ref_one}{position}{alt_one}"
 
 
+def add_direction_neutral_md_deltas(payload: dict[str, Any]) -> dict[str, Any]:
+    """Expose arithmetic case-minus-WT values already implicit in a payload.
+
+    This is a lossless FHIR-preparation step, not a biological interpretation.
+    It lets the Agent inspect matched values without doing hidden arithmetic and
+    also upgrades frozen evidence generated before every MD layer stored deltas.
+    """
+
+    enriched = deepcopy(payload)
+    for measurement in enriched.get("measurements", []):
+        if not isinstance(measurement, dict) or not str(measurement.get("code", "")).startswith("md."):
+            continue
+        case_values = measurement.get("case_value")
+        reference = measurement.get("matched_reference")
+        reference_values = reference.get("values") if isinstance(reference, dict) else None
+        if not isinstance(case_values, dict) or not isinstance(reference_values, dict):
+            continue
+        values = {
+            key: float(case_values[key]) - float(reference_values[key])
+            for key in case_values.keys() & reference_values.keys()
+            if isinstance(case_values[key], (int, float))
+            and not isinstance(case_values[key], bool)
+            and isinstance(reference_values[key], (int, float))
+            and not isinstance(reference_values[key], bool)
+        }
+        if values:
+            measurement["derived_case_minus_matched_reference"] = {
+                "definition": "case value minus matched-reference value for the same named metric",
+                "values": values,
+                "biological_direction_assigned": False,
+            }
+    return enriched
+
+
+def current_computational_conclusion(
+    source: str, payload: dict[str, Any], stored_conclusion: Any
+) -> str:
+    """Replace stale MD layer counts while preserving all other source prose."""
+
+    if source not in {"md_type1_panel", "md_targeted_panel"} or not payload:
+        return str(stored_conclusion or "Returned computational result available.")
+    measurements = [item for item in payload.get("measurements", []) if isinstance(item, dict)]
+    unusable_statuses = {"complete_no_go", "unavailable", "not_returned", "failed_qc"}
+    usable = [item for item in measurements if item.get("status") not in unusable_statuses]
+    excluded = list(payload.get("excluded_layers", [])) + [
+        item for item in measurements if item not in usable
+    ]
+    return (
+        f"Targeted equilibrium MD contains {len(usable)} usable case-local measurement layer(s) "
+        f"for {payload.get('variant', 'the queried variant')}; {len(excluded)} layer(s) are "
+        "unavailable or excluded. Matched WT values are included wherever the source artifact provides them."
+    )
+
+
 class LocalComputationalPanelProvider:
     """Read-only adapter for already-computed AlphaGenome and Boltz/mechanism panels.
 
@@ -45,20 +100,30 @@ class LocalComputationalPanelProvider:
     """
 
     name = "local_computational_panels"
-    version = "v1"
+    version = "v2-paired-md"
 
     def __init__(self, repo_root: str | Path):
         self.repo_root = Path(repo_root)
         self.ag_path = self.repo_root / "results/07_VCF_AlphaGenome_Results.csv"
         self.ag = pd.read_csv(self.ag_path) if self.ag_path.exists() else pd.DataFrame()
         override = os.environ.get("VWF_COMPUTATIONAL_EVIDENCE", "").strip()
-        defaults = [
+        canonical = (
+            self.repo_root
+            / "outputs/computational_evidence_16case_20260905/agent_ready/evidence.csv"
+        )
+        defaults = [canonical] if canonical.exists() else [
             self.repo_root / "outputs/type1_panel_agent_20260828/server_results/type1_computational_evidence.csv",
             self.repo_root / "outputs/type2b_panel_agent_20260829/server_results/type2b_computational_evidence.csv",
         ]
         self.returned_paths = [Path(override)] if override else defaults
         returned_frames = [pd.read_csv(path) for path in self.returned_paths if path.exists()]
         self.returned = pd.concat(returned_frames, ignore_index=True, sort=False) if returned_frames else pd.DataFrame()
+        priority_paths = [
+            self.repo_root / "outputs/type1_panel_agent_20260828/server_bundle/md_priority.csv",
+            self.repo_root / "outputs/type2b_panel_agent_20260829/server_bundle/md_priority.csv",
+        ]
+        priority_frames = [pd.read_csv(path) for path in priority_paths if path.exists()]
+        self.md_priority = pd.concat(priority_frames, ignore_index=True, sort=False) if priority_frames else pd.DataFrame()
         self.mechanism_tool: Any | None = None
         mechanism_path = self.repo_root / "output/eval_v2_with_type2m_lof_hf/eval_v2_predictions.csv"
         self.mechanism_predictions = (
@@ -69,8 +134,20 @@ class LocalComputationalPanelProvider:
             else pd.DataFrame()
         )
 
-    def collect(self, *, patient_id: str, variant: VariantContext) -> tuple[list[EvidenceItem], dict[str, Any]]:
+    def collect(
+        self,
+        *,
+        patient_id: str,
+        variant: VariantContext,
+        lookup_patient_id: str | None = None,
+    ) -> tuple[list[EvidenceItem], dict[str, Any]]:
+        """Return label-masked evidence for a public case identifier.
+
+        ``lookup_patient_id`` and ``variant.source_lookup_id`` are internal join
+        keys only. Neither is copied into an EvidenceItem or FHIR resource.
+        """
         items: list[EvidenceItem] = []
+        lookup_patient_id = lookup_patient_id or patient_id
         statuses: dict[str, Any] = {
             "variant_id": variant.source_row_id,
             "alphagenome": "not_applicable",
@@ -81,7 +158,7 @@ class LocalComputationalPanelProvider:
             statuses["reason"] = f"gene={variant.gene}; VWF panels not applicable"
             return items, statuses
 
-        returned_items = self._returned_items(patient_id, variant)
+        returned_items = self._returned_items(patient_id, lookup_patient_id, variant)
         items.extend(returned_items)
         returned_ag = any(item.source == "alphagenome_full_profile" for item in returned_items)
         returned_boltz = any(
@@ -114,16 +191,43 @@ class LocalComputationalPanelProvider:
             statuses["boltz"] = variant.boltz_request_status or "not_modelable"
         if returned_md:
             statuses["md"] = "returned_panel_embedded"
-        elif variant.boltz_request_status == "READY":
-            statuses["md"] = "request_pending"
         else:
-            statuses["md"] = "not_modelable"
+            statuses["md"] = self._md_status(lookup_patient_id, variant, compact)
         return items, statuses
 
-    def _returned_items(self, patient_id: str, variant: VariantContext) -> list[EvidenceItem]:
+    def _md_status(self, patient_id: str, variant: VariantContext, compact: str | None) -> str:
+        if variant.boltz_request_status != "READY" or compact is None:
+            return "not_modelable"
+        if self.md_priority.empty:
+            return "not_targeted_by_panel_design"
+        case_match = (
+            self.md_priority.get("case_id", pd.Series(dtype="object"))
+            .fillna("")
+            .astype(str)
+            .eq(patient_id)
+            .any()
+        )
+        change_match = (
+            self.md_priority.get("aa_change", pd.Series(dtype="object"))
+            .fillna("")
+            .astype(str)
+            .str.removeprefix("VWF_")
+            .eq(compact)
+            .any()
+        )
+        if case_match or change_match:
+            return "targeted_result_missing"
+        return "not_targeted_by_panel_design"
+
+    def _returned_items(
+        self,
+        patient_id: str,
+        lookup_patient_id: str,
+        variant: VariantContext,
+    ) -> list[EvidenceItem]:
         if self.returned.empty or "case_id" not in self.returned.columns:
             return []
-        matches = self.returned[self.returned["case_id"].astype(str).eq(patient_id)]
+        matches = self.returned[self.returned["case_id"].astype(str).eq(lookup_patient_id)]
         if len(matches) > 1:
             compact = compact_missense(variant.hgvs_p)
             coordinate = (
@@ -131,7 +235,17 @@ class LocalComputationalPanelProvider:
                 if all((variant.hg38_chromosome, variant.hg38_position, variant.hg38_ref, variant.hg38_alt))
                 else ""
             )
-            tokens = {value for value in (variant.source_row_id, variant.hgvs_c, variant.hgvs_p, compact, coordinate) if value}
+            tokens = {
+                value
+                for value in (
+                    variant.source_lookup_id,
+                    variant.hgvs_c,
+                    variant.hgvs_p,
+                    compact,
+                    coordinate,
+                )
+                if value
+            }
             specific = matches[
                 matches.apply(
                     lambda row: any(
@@ -149,20 +263,24 @@ class LocalComputationalPanelProvider:
             source = str(row.get("source", "")).strip()
             if not source:
                 continue
+            payload = add_direction_neutral_md_deltas(_dict_value(row.get("computational_payload")))
             items.append(
                 EvidenceItem(
                     source=source,
-                    source_record_id=str(row.get("source_record_id") or f"{patient_id}:{variant.variant_index}:{source}:{index}"),
-                    query=str(row.get("query") or variant.hgvs_c or variant.source_row_id),
+                    source_record_id=f"{patient_id}:variant-{variant.variant_index}:{source}:{index}",
+                    query=str(variant.hgvs_c or variant.hgvs_p or variant.source_row_id),
                     retrieved_at=str(row.get("retrieved_at") or utc_now()),
                     source_version=str(row.get("source_version") or "returned-computational-evidence"),
                     supports=_list_value(row.get("supports")),
                     refutes=_list_value(row.get("refutes")),
-                    conclusion=str(row.get("conclusion") or "Returned computational result available."),
+                    conclusion=current_computational_conclusion(
+                        source, payload, row.get("conclusion")
+                    ),
                     confidence=_float(row.get("confidence")),
                     evidence_level="mechanism_model",
                     limitations=_list_value(row.get("limitations")),
-                    raw_excerpt_locator=str(row.get("raw_excerpt_locator") or "|".join(map(str, self.returned_paths))),
+                    raw_excerpt_locator=f"local://computational-evidence/{source}",
+                    computational_payload=payload,
                 )
             )
         return items
@@ -257,3 +375,18 @@ def _list_value(value: Any) -> list[str]:
         except json.JSONDecodeError:
             pass
     return [item.strip() for item in text.split("|") if item.strip()]
+
+
+def _dict_value(value: Any) -> dict[str, Any]:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return {}
+    if isinstance(value, dict):
+        return value
+    text = str(value).strip()
+    if not text:
+        return {}
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}

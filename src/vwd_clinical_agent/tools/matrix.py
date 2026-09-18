@@ -16,6 +16,7 @@ from .local import (
     RepoMechanismTool,
 )
 from .full_text import PubMedFullTextSearchTool
+from .fhir_store import FHIREvidenceStoreSearchTool
 from .literature_extraction import LiteraturePhenotypeExtractor
 from .mechanism import MechanismClassifierTool
 from .variant_context import VWFDomainAnnotator
@@ -65,6 +66,10 @@ class EvidenceToolMatrix:
                 ClinGenERepoProvider(),
                 PubMedSearchProvider(),
                 PubMedFullTextSearchTool(),
+                FHIREvidenceStoreSearchTool(),
+                # Retained for backward compatibility with archived V0 runs.
+                # The active three-stage workflow does not expose this regex
+                # extractor to the acquisition agent.
                 LiteraturePhenotypeExtractor(),
                 VWFDomainAnnotator(),
                 HGMDProvider(),

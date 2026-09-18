@@ -5,7 +5,7 @@ from typing import Any
 
 from .base import BaseBiomedicalTool, ToolRequest
 from .context_utils import best_match_near_variant, build_contextual_excerpt
-from .fhir import FHIRBundle, FHIRResource, observation, operation_outcome
+from .fhir import FHIRBundle, FHIRResource, observation, operation_outcome, stable_id
 
 
 DEFAULT_TERMS = [
@@ -74,9 +74,9 @@ class PubMedFullTextSearchTool(BaseBiomedicalTool):
             )
             if not excerpts:
                 continue
-            for index, excerpt in enumerate(excerpts):
+            for excerpt in excerpts:
                 resource = observation(
-                    observation_id=f"pmc-excerpt-{document['id']}-{index}",
+                    observation_id=stable_id("pmc-excerpt", document["id"], excerpt["term"], excerpt["text"]),
                     patient_id=request.patient_id,
                     display="PubMed Central full-text evidence excerpt",
                     value=excerpt["text"],

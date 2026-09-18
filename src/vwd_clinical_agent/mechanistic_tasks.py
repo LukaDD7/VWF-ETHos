@@ -759,6 +759,12 @@ def validate_task_result(
     }
     if any(left & right for index, left in enumerate(buckets.values()) for right in list(buckets.values())[index + 1 :]):
         raise ValueError("Mechanism-assessment buckets must be disjoint")
+    if result.status != "completed" and (
+        buckets["supports"] or buckets["contradicts"]
+    ):
+        raise ValueError(
+            "Failed or inconclusive results cannot make directional mechanism claims"
+        )
     selected = request.hypothesis.mechanism_id
     if sum(selected in bucket for bucket in buckets.values()) != 1:
         raise ValueError("Selected hypothesis must appear in exactly one assessment bucket")
@@ -766,6 +772,12 @@ def validate_task_result(
     reported = set().union(*buckets.values())
     if reported - known:
         raise ValueError(f"Assessment contains unknown mechanisms: {sorted(reported - known)}")
+    outside_locked_space = reported - set(request.decision_context.candidate_hypotheses)
+    if outside_locked_space:
+        raise ValueError(
+            "Assessment contains mechanisms outside the locked candidate space: "
+            f"{sorted(outside_locked_space)}"
+        )
     validate_result_artifacts(result, artifact_root)
 
 
@@ -825,7 +837,7 @@ def result_to_fhir_bundle(
                     "code": request.hypothesis.mechanism_id,
                 }
             ],
-            "text": "Protocol-conformant VWD computational mechanism result",
+            "text": "Protocol-conformant VWD computational result for mechanism assessment",
         },
         "subject": {"reference": f"Patient/{request.patient_id}"},
         "basedOn": [{"reference": f"Task/{request.task_id}"}],
@@ -898,7 +910,11 @@ def result_to_fhir_bundle(
     return {
         "resourceType": "Bundle",
         "type": "collection",
-        "timestamp": utc_now(),
+        # Derive the bundle timestamp from the immutable result so repeated
+        # validation/ingestion produces byte-equivalent FHIR.  Async workers
+        # may ingest before the parent graph resumes; that lifecycle must be
+        # idempotent for identical content while still rejecting mutations.
+        "timestamp": result.completed_at,
         "entry": [
             {"fullUrl": f"urn:uuid:{resource['id']}", "resource": resource}
             for resource in resources

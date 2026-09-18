@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 SECOND_LEVEL_CODE_SYSTEM = "https://vwf-ethos.org/CodeSystem/vwd-second-level-action"
@@ -52,6 +52,8 @@ class FHIRMeta(BaseModel):
 
 
 class FHIRResource(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     resourceType: str
     id: str
     meta: FHIRMeta | None = None
@@ -78,10 +80,6 @@ class FHIRResource(BaseModel):
     type: str | None = None
     entry: list[dict[str, Any]] = Field(default_factory=list)
     total: int | None = None
-
-    class Config:
-        extra = "allow"
-
 
 class FHIRBundle(BaseModel):
     resourceType: Literal["Bundle"] = "Bundle"
