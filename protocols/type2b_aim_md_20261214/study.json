@@ -1,0 +1,124 @@
+{
+  "study_id": "type2b-aim-md-20261214",
+  "status": "draft_for_pilot",
+  "reference_sequences": {
+    "P04275": {
+      "file": "P04275.fasta",
+      "url": "https://rest.uniprot.org/uniprotkb/P04275.fasta",
+      "length": 2813
+    },
+    "P07359": {
+      "file": "P07359.fasta",
+      "url": "https://rest.uniprot.org/uniprotkb/P07359.fasta",
+      "length": 652
+    }
+  },
+  "experimental_templates": {
+    "7A6O": {
+      "file": "7A6O.cif",
+      "url": "https://files.rcsb.org/download/7A6O.cif",
+      "chains": {
+        "A": {
+          "accession": "P04275",
+          "reference_range": [1262, 1466],
+          "substitutions_relative_to_reference": ["T1381A"]
+        }
+      }
+    },
+    "1SQ0": {
+      "file": "1SQ0.cif",
+      "url": "https://files.rcsb.org/download/1SQ0.cif",
+      "chains": {
+        "A": {
+          "accession": "P04275",
+          "reference_range": [1259, 1472],
+          "substitutions_relative_to_reference": ["V1259M", "T1381A", "D1472H"]
+        },
+        "B": {
+          "accession": "P07359",
+          "reference_range": [17, 304],
+          "substitutions_relative_to_reference": ["N37D", "N175D"]
+        }
+      }
+    }
+  },
+  "vwf_construct": {
+    "regions": {
+      "NAIM": [1238, 1271],
+      "A1": [1272, 1458],
+      "CAIM": [1459, 1493]
+    },
+    "smd_terminal_residues": ["Q1238", "N1493"],
+    "natural_disulfide": ["C1272", "C1458"],
+    "caps": ["ACE", "CT3"],
+    "glycosylation_sites": ["T1248", "T1255", "T1256", "S1263", "T1468", "T1477", "S1486", "T1487"],
+    "glycan": "disialylated_core_1",
+    "aglycosylated_controls": ["WT", "R1306W", "V1316M", "V1314A", "A1461D"]
+  },
+  "variants": {
+    "WT": "wild_type",
+    "R1306W": "gain_of_function_reference",
+    "R1308C": "reference",
+    "S1310F": "reference",
+    "V1316M": "gain_of_function_reference",
+    "R1341W": "reference",
+    "V1314A": "variant_under_study",
+    "A1461D": "variant_under_study"
+  },
+  "systems": {
+    "A": {"name": "free_AIM_A1", "template": "7A6O", "initial_box_nm": [15, 15, 15]},
+    "B": {"name": "bound_AIM_A1_GPIb_alpha", "template": "1SQ0", "initial_box_nm": [15, 15, 15]}
+  },
+  "prediction": {
+    "random_seed": 202601,
+    "colabfold_single_model": "alphafold2_ptm",
+    "colabfold_complex_model": "alphafold2_multimer_v3",
+    "colabfold_candidates": 5,
+    "colabfold_recycles": 3,
+    "alphafold3_local_diffusion_samples": 5
+  },
+  "equilibrium_md": {
+    "force_field": "CHARMM36m with compatible CHARMM carbohydrate parameters",
+    "water_model": "CHARMM-modified TIP3P",
+    "pH": 7.4,
+    "KCl_molar": 0.15,
+    "temperature_K": 310.15,
+    "pressure_bar": 1,
+    "minimum_solute_box_margin_nm": 1.2,
+    "production_initial_ns": 200,
+    "production_time_step_fs": 2,
+    "initial_replicates": [
+      {"id": "rep01", "conformer": "compact", "velocity_seed": 202601},
+      {"id": "rep02", "conformer": "compact", "velocity_seed": 202602},
+      {"id": "rep03", "conformer": "extended", "velocity_seed": 202603}
+    ],
+    "extension_review_ns": [500, 1000, 2000],
+    "analysis_blocks_at_200_ns": [[0, 100], [100, 200], [100, 150], [150, 200]],
+    "initial_discard_ns_when_at_least_500_ns": 250,
+    "trajectory_stride_ps": 10,
+    "energy_and_log_stride_ps": 2,
+    "checkpoint_interval_min": 15
+  },
+  "analysis": {
+    "interface_reference_cutoff_nm": 0.5,
+    "occlusion_cutoff_nm": 0.2,
+    "occlusion_sensitivity_cutoffs_nm": [0.15, 0.25],
+    "maximum_unoccluded_heavy_atoms": 5,
+    "mmpbsa_candidate_final_window_ns": 100,
+    "mmpbsa_frame_stride_ps": 500
+  },
+  "aim_smd": {
+    "initial_box_nm": [12, 12, 27],
+    "spring_k_kj_mol_nm2": 50.208,
+    "speed_nm_ns": 0.05,
+    "initial_target_nm": 14,
+    "extended_target_nm": 20,
+    "pilot_variants": ["WT", "R1306W", "V1316M", "V1314A", "A1461D"],
+    "pilot_repeats_per_conformer": 3,
+    "planned_repeats_per_conformer": 10,
+    "force_stride_ps": 1,
+    "coordinate_stride_ps": 10,
+    "aim_release_fraction_of_initial_contacts": 0.2,
+    "event_duration_ns": 1
+  }
+}
