@@ -1,0 +1,31 @@
+{
+  "study_id": "type2b-aim-md-20261214",
+  "config_sha256": "3cdfac2ebdc2829511da611aabd85778a9fad1f7e608985b13ab1e230592d9e3",
+  "biopython_version": "1.85",
+  "reference_files": {
+    "P04275": {
+      "file": "P04275.fasta",
+      "url": "https://rest.uniprot.org/uniprotkb/P04275.fasta",
+      "sha256": "768d644326f5a350634fffc8086ddb568aa9750039b5669bb9f47cdf8bda72a2"
+    },
+    "P07359": {
+      "file": "P07359.fasta",
+      "url": "https://rest.uniprot.org/uniprotkb/P07359.fasta",
+      "sha256": "9e32d9c5ee7aa51bdeb41a8e3fd7eb89e1a8fa44a035ae8eed11037ddbc23fe4"
+    },
+    "7A6O": {
+      "file": "7A6O.cif",
+      "url": "https://files.rcsb.org/download/7A6O.cif",
+      "sha256": "7fac919844a5d0b3c8772ad1a533990c88cd87eea8324fb19db8d21a26d7cd9a"
+    },
+    "1SQ0": {
+      "file": "1SQ0.cif",
+      "url": "https://files.rcsb.org/download/1SQ0.cif",
+      "sha256": "3d5dc3c5e2cc4001edae65850e87f8b46026a506210f5ef85cca16b51e93d8ec"
+    }
+  },
+  "variant_count": 8,
+  "vwf_length": 256,
+  "gp1ba_construct_length": 288,
+  "interface_residue_pairs": 73
+}
