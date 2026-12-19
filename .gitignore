@@ -1,0 +1,11 @@
+.env
+outputs/
+output/
+.pytest_cache/
+.cache/
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.db*
+*.tmp
+*.temp

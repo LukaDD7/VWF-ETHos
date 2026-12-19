@@ -1,0 +1,262 @@
+"""Europe PMC JATS fullTextXML fetcher & allele-anchored paragraph/table slicer.
+
+Purpose:
+- Many VWF/VWD variants (especially in cohort papers & panels) appear only in
+  body tables or Results paragraphs, not in abstracts.
+- Fetches `/{PMCID}/fullTextXML` from Europe PMC with SQLite caching.
+- Parses JATS XML `<p>` paragraphs and `<table-wrap>` `<tr>` rows with exact
+  locators (PMCID + section/table label + row/paragraph index).
+- Classifies every hit with `classify_allele_hit()` so conflicting alleles under
+  the same rsID (e.g. c.3797C>A vs c.3797C>T) are quarantined rather than mixed.
+"""
+
+from __future__ import annotations
+
+import urllib.request
+import xml.etree.ElementTree as ET
+from typing import Literal
+
+from ..schemas import EvidenceItem, NormalizedAllele, Wire
+from ..store import CheckpointStore, sha256_bytes
+from .query_contract import AlleleMatchVerdict, classify_allele_hit
+
+EUROPE_PMC_REST = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+
+
+class FullTextHit(Wire):
+    pmid: str
+    pmcid: str
+    allele_key: str
+    section_type: Literal["PARAGRAPH", "TABLE_ROW"]
+    locator: str
+    matched_tokens: list[str]
+    allele_match_verdict: AlleleMatchVerdict
+    verbatim_text: str
+
+
+class FullTextSliceResult(Wire):
+    pmid: str
+    pmcid: str | None = None
+    allele_key: str
+    fetch_status: Literal["FETCHED_XML", "NO_PMCID", "HTTP_UNAVAILABLE", "PARSE_ERROR", "DRY_RUN"]
+    xml_sha256: str | None = None
+    allele_matched_hits: list[FullTextHit] = []
+    conflicting_allele_hits: list[FullTextHit] = []
+    error_message: str | None = None
+
+
+def _clean_elem_text(el: ET.Element) -> str:
+    return " ".join(" ".join(el.itertext()).split())
+
+
+def _strip_ns(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def fetch_epmc_fulltext_xml(
+    pmcid: str,
+    *,
+    store: CheckpointStore | None = None,
+    online: bool = False,
+    timeout_seconds: float = 12.0,
+    max_bytes: int = 5_000_000,
+) -> tuple[str | None, str, str | None]:
+    """Fetch JATS fullTextXML for a PMCID with SQLite caching and hard read deadline.
+
+    Returns `(xml_text_or_none, status, error_message)`.
+    """
+    import time
+
+    pmcid_clean = pmcid.strip()
+    cache_key = f"epmc_fulltext_xml:{pmcid_clean}"
+    if store is not None:
+        cached = store.cache_get(cache_key)
+        if cached is not None and isinstance(cached.get("xml"), str):
+            return cached["xml"], "FETCHED_XML", None
+
+    if not online:
+        return None, "DRY_RUN", None
+
+    url = f"{EUROPE_PMC_REST}/{pmcid_clean}/fullTextXML"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "vwf-variant-agent/0.1 (vwf-agent@research.local)"},
+    )
+    deadline = time.monotonic() + timeout_seconds
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                if time.monotonic() > deadline:
+                    return None, "HTTP_UNAVAILABLE", f"Read deadline exceeded ({timeout_seconds}s) for {pmcid_clean}"
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > max_bytes:
+                    return None, "HTTP_UNAVAILABLE", f"XML exceeded max_bytes ({max_bytes}) for {pmcid_clean}"
+            xml_text = b"".join(chunks).decode("utf-8", errors="replace")
+        if store is not None:
+            store.cache_put(cache_key, "epmc_fulltext_xml", {"xml": xml_text})
+        return xml_text, "FETCHED_XML", None
+    except Exception as exc:  # noqa: BLE001
+        return None, "HTTP_UNAVAILABLE", str(exc)[:300]
+
+
+def slice_fulltext_xml_for_allele(
+    xml_text: str,
+    *,
+    allele: NormalizedAllele,
+    pmid: str,
+    pmcid: str,
+    max_hits: int = 20,
+) -> FullTextSliceResult:
+    """Slice JATS XML paragraphs and table rows matching or conflicting with target allele."""
+    xml_hash = sha256_bytes(xml_text.encode("utf-8"))
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        return FullTextSliceResult(
+            pmid=pmid,
+            pmcid=pmcid,
+            allele_key=allele.allele_key,
+            fetch_status="PARSE_ERROR",
+            xml_sha256=xml_hash,
+            error_message=str(exc)[:300],
+        )
+
+    matched_hits: list[FullTextHit] = []
+    conflict_hits: list[FullTextHit] = []
+
+    # 1. Scan body sections & paragraphs
+    p_idx = 0
+    for sec in root.iter():
+        if _strip_ns(sec.tag) != "sec":
+            continue
+        sec_title = ""
+        for child in sec:
+            if _strip_ns(child.tag) == "title":
+                sec_title = _clean_elem_text(child)[:60]
+                break
+        for child in sec:
+            if _strip_ns(child.tag) != "p":
+                continue
+            p_idx += 1
+            text = _clean_elem_text(child)
+            if not text:
+                continue
+            verdict, tokens = classify_allele_hit(text, allele)
+            if verdict == "ALLELE_MATCHED" and len(matched_hits) < max_hits:
+                matched_hits.append(
+                    FullTextHit(
+                        pmid=pmid,
+                        pmcid=pmcid,
+                        allele_key=allele.allele_key,
+                        section_type="PARAGRAPH",
+                        locator=f"{pmcid} | sec:{sec_title or 'body'} | p#{p_idx}",
+                        matched_tokens=tokens,
+                        allele_match_verdict=verdict,
+                        verbatim_text=text[:1200],
+                    )
+                )
+            elif verdict == "CONFLICTING_ALLELE_DETECTED" and len(conflict_hits) < max_hits:
+                conflict_hits.append(
+                    FullTextHit(
+                        pmid=pmid,
+                        pmcid=pmcid,
+                        allele_key=allele.allele_key,
+                        section_type="PARAGRAPH",
+                        locator=f"{pmcid} | sec:{sec_title or 'body'} | p#{p_idx}",
+                        matched_tokens=tokens,
+                        allele_match_verdict=verdict,
+                        verbatim_text=text[:1200],
+                    )
+                )
+
+    # 2. Scan tables (<table-wrap> -> <tr>)
+    t_idx = 0
+    for tw in root.iter():
+        if _strip_ns(tw.tag) != "table-wrap":
+            continue
+        t_idx += 1
+        label = f"Table {t_idx}"
+        for child in tw:
+            if _strip_ns(child.tag) == "label":
+                label = _clean_elem_text(child) or label
+                break
+
+        headers: list[str] = []
+        row_num = 0
+        for tr in tw.iter():
+            if _strip_ns(tr.tag) != "tr":
+                continue
+            row_num += 1
+            cells = [_clean_elem_text(c) for c in tr if _strip_ns(c.tag) in {"th", "td"}]
+            if not cells:
+                continue
+            if row_num == 1 and any(_strip_ns(c.tag) == "th" for c in tr):
+                headers = cells
+                continue
+            row_text = " | ".join(cells)
+            verdict, tokens = classify_allele_hit(row_text, allele)
+            if verdict in {"ALLELE_MATCHED", "CONFLICTING_ALLELE_DETECTED"}:
+                header_prefix = f"[Header: {' | '.join(headers)}] " if headers else ""
+                full_row = (header_prefix + row_text)[:1200]
+                hit = FullTextHit(
+                    pmid=pmid,
+                    pmcid=pmcid,
+                    allele_key=allele.allele_key,
+                    section_type="TABLE_ROW",
+                    locator=f"{pmcid} | {label} | row#{row_num}",
+                    matched_tokens=tokens,
+                    allele_match_verdict=verdict,
+                    verbatim_text=full_row,
+                )
+                if verdict == "ALLELE_MATCHED" and len(matched_hits) < max_hits:
+                    matched_hits.append(hit)
+                elif verdict == "CONFLICTING_ALLELE_DETECTED" and len(conflict_hits) < max_hits:
+                    conflict_hits.append(hit)
+
+    return FullTextSliceResult(
+        pmid=pmid,
+        pmcid=pmcid,
+        allele_key=allele.allele_key,
+        fetch_status="FETCHED_XML",
+        xml_sha256=xml_hash,
+        allele_matched_hits=matched_hits,
+        conflicting_allele_hits=conflict_hits,
+    )
+
+
+def build_traceable_literature_clues(
+    allele: NormalizedAllele,
+    slice_results: list[FullTextSliceResult],
+) -> list[EvidenceItem]:
+    """Convert verified ALLELE_MATCHED full-text slices into traceable reference clues.
+
+    Note: Full-text mention alone is NOT auto-upgraded to PS3/PS4; it is recorded
+    as a traceable `ORIGINAL_PAPER` clue pending structured case/assay extraction
+    (by LLM extractor or expert review), preventing false upgrades.
+    """
+    items: list[EvidenceItem] = []
+    for sr in slice_results:
+        for idx, hit in enumerate(sr.allele_matched_hits, start=1):
+            items.append(
+                EvidenceItem(
+                    evidence_id=f"FT_{sr.pmid}_{sr.pmcid}_{idx}",
+                    allele_key=allele.allele_key,
+                    category="DATABASE_LABEL",
+                    code="FULLTEXT_ALLELE_MENTION",
+                    direction="PATHOGENIC",
+                    strength="SUPPORTING",
+                    dedup_entity_key=f"FULLTEXT:{sr.pmid}:{hit.locator}",
+                    source_type="ORIGINAL_PAPER",
+                    source_pmid=sr.pmid,
+                    source_locator=hit.locator,
+                    verbatim_quote=hit.verbatim_text[:400],
+                    is_database_label_only=True,
+                )
+            )
+    return items
