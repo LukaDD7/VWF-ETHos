@@ -1,0 +1,3 @@
+observed_at_utc	run_id	stage	state	production_target_ns	last_xtc_ps	frames	solute_atoms	xtc_bytes
+2026-12-19T15:36:06Z	WT_A_extended_rep03	prod	running	200	2670	268	5054	5167036
+2026-12-19T15:36:07Z	WT_A_compact_pilot02	prod	running	5	90	10	5054	193304

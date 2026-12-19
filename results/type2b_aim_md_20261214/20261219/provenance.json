@@ -1,0 +1,87 @@
+{
+  "gromacs_version": "2024.6",
+  "qz": {
+    "job_id": "job-b46a1455-c867-4f79-8864-49ee14195f2b",
+    "url": "https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-b46a1455-c867-4f79-8864-49ee14195f2b?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6",
+    "workspace": "分布式训练空间",
+    "project": "公共科研项目",
+    "compute_group": "开发区-H200-3号机房-2-cuda13.2版本",
+    "gpu_type": "H200",
+    "gpu_count": 2,
+    "priority": "NORMAL",
+    "reserve_on_fail_seconds": 7200
+  },
+  "mdp_source": "gmx grompp resolved MDP, trailing whitespace trimmed",
+  "production_mdrun_args": [
+    "-cpt",
+    "15",
+    "-ntmpi",
+    "1",
+    "-ntomp",
+    "8",
+    "-nb",
+    "gpu",
+    "-pme",
+    "gpu",
+    "-bonded",
+    "gpu",
+    "-update",
+    "cpu"
+  ],
+  "runs": [
+    {
+      "state": "running",
+      "stage": "prod",
+      "updated_at": "2026-12-19T14:41:32Z",
+      "run_spec_sha256": "be939e3d8b616a492342b69a449749e6f6db911e5fb2d86e3d6dd165cc2758c7",
+      "run": {
+        "run_id": "WT_A_extended_rep03",
+        "variant": "WT",
+        "system": "A",
+        "conformer": "extended",
+        "replicate_id": "rep03",
+        "velocity_seed": 202603,
+        "purpose": "formal_study_md"
+      },
+      "af3_model_index": 0,
+      "charmm_gui_job_id": "9756165465",
+      "archive_sha256": "a987d785bb9f4f8080dd2dc0d2f121bcfc825b99bc2e999b1f8dc0bdaad3df7c",
+      "prepared_input_sha256": {
+        "input.gro": "e5305df2651e78f4b5624194ccce03481a9578a5d17c45e4e1ce98d3135dc71b",
+        "topol.top": "962c670db29d0555325aa397a0ead8fd73879036a92152d7d3e8087d42d04d69",
+        "index.ndx": "ea554c30db396baafcf951e9fd01f6ca0a7602405251abc673927b50a5d58840"
+      },
+      "system_atoms": 318370,
+      "energy_minimization": {
+        "coordinates_sha256": "72949e96d227cad476ebb9e57eb260c0f7eaa4034d18a9664821723fffb67b8b",
+        "fmax_kJ_mol_nm": 96.403816,
+        "precision": "mixed",
+        "water_settle_warnings": 0
+      }
+    },
+    {
+      "state": "running",
+      "stage": "prod",
+      "updated_at": "2026-12-19T15:33:59Z",
+      "run_spec_sha256": "9d9e8b0cb3a7bad98644204687f9b23d9b4e9afdc2fb797dfba001a66fb46ab8",
+      "run": {
+        "run_id": "WT_A_compact_pilot02",
+        "variant": "WT",
+        "system": "A",
+        "conformer": "compact",
+        "replicate_id": "pilot02",
+        "velocity_seed": 202601,
+        "purpose": "short_conformer_validation"
+      },
+      "af3_model_index": 1,
+      "parameter_source": "WT A AF3 model 0 CHARMM-GUI export, job 9756165465",
+      "energy_minimization": {
+        "coordinates_sha256": "982c794f5baf2d08db53247c70d4dbb651f86a5b5f515d8b85ad3f261078880d",
+        "fmax_kJ_mol_nm": 98.6948799058361,
+        "precision": "double",
+        "minimization_steps": 13947,
+        "water_settle_warnings": 0
+      }
+    }
+  ]
+}

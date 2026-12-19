@@ -1,0 +1,12 @@
+GROMACS 2024.6 gmx check -f WT_A_compact_pilot02.xtc
+# Atoms  5054
+Precision 0.001 (nm)
+Item        #frames Timestep (ps)
+Step            10    10
+Time            10    10
+Lambda           0
+Coords          10    10
+Velocities       0
+Forces           0
+Box             10    10
+Title t=  90.00000 step= 45000

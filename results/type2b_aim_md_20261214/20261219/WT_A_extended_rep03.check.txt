@@ -1,0 +1,12 @@
+GROMACS 2024.6 gmx check -f WT_A_extended_rep03.xtc
+# Atoms  5054
+Precision 0.001 (nm)
+Item        #frames Timestep (ps)
+Step           268    10
+Time           268    10
+Lambda           0
+Coords         268    10
+Velocities       0
+Forces           0
+Box            268    10
+Title t= 2670.00000 step= 1335000

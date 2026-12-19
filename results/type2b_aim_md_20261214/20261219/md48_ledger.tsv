@@ -1,0 +1,49 @@
+stage	run_id	variant	system	conformer	replicate_id	velocity_seed	production_ns	state	dependency
+equilibrium_md	A1461D_A_compact_rep01	A1461D	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	A1461D_A_compact_rep02	A1461D	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	A1461D_A_extended_rep03	A1461D	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	A1461D_B_compact_rep01	A1461D	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	A1461D_B_compact_rep02	A1461D	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	A1461D_B_extended_rep03	A1461D	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1306W_A_compact_rep01	R1306W	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1306W_A_compact_rep02	R1306W	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1306W_A_extended_rep03	R1306W	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1306W_B_compact_rep01	R1306W	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1306W_B_compact_rep02	R1306W	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1306W_B_extended_rep03	R1306W	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1308C_A_compact_rep01	R1308C	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1308C_A_compact_rep02	R1308C	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1308C_A_extended_rep03	R1308C	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1308C_B_compact_rep01	R1308C	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1308C_B_compact_rep02	R1308C	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1308C_B_extended_rep03	R1308C	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1341W_A_compact_rep01	R1341W	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1341W_A_compact_rep02	R1341W	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1341W_A_extended_rep03	R1341W	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	R1341W_B_compact_rep01	R1341W	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1341W_B_compact_rep02	R1341W	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	R1341W_B_extended_rep03	R1341W	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	S1310F_A_compact_rep01	S1310F	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	S1310F_A_compact_rep02	S1310F	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	S1310F_A_extended_rep03	S1310F	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	S1310F_B_compact_rep01	S1310F	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	S1310F_B_compact_rep02	S1310F	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	S1310F_B_extended_rep03	S1310F	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1314A_A_compact_rep01	V1314A	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1314A_A_compact_rep02	V1314A	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1314A_A_extended_rep03	V1314A	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1314A_B_compact_rep01	V1314A	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1314A_B_compact_rep02	V1314A	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1314A_B_extended_rep03	V1314A	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1316M_A_compact_rep01	V1316M	A	compact	rep01	202601	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1316M_A_compact_rep02	V1316M	A	compact	rep02	202602	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1316M_A_extended_rep03	V1316M	A	extended	rep03	202603	200	pending_glycosylated_variant_A	matched WT conformer selection, FoldX candidate and matching glycosylated topology
+equilibrium_md	V1316M_B_compact_rep01	V1316M	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1316M_B_compact_rep02	V1316M	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	V1316M_B_extended_rep03	V1316M	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	WT_A_compact_rep01	WT	A	compact	rep01	202601	200	pending_compact_WT_A	WT_A_compact_pilot02 and conformer screening
+equilibrium_md	WT_A_compact_rep02	WT	A	compact	rep02	202602	200	pending_compact_WT_A	WT_A_compact_pilot02 and conformer screening
+equilibrium_md	WT_A_extended_rep03	WT	A	extended	rep03	202603	200	running_production	job-b46a1455-c867-4f79-8864-49ee14195f2b
+equilibrium_md	WT_B_compact_rep01	WT	B	compact	rep01	202601	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	WT_B_compact_rep02	WT	B	compact	rep02	202602	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot
+equilibrium_md	WT_B_extended_rep03	WT	B	extended	rep03	202603	200	pending_glycosylated_complex_B	A-trajectory 1SQ0 orientation screening, receptor and glycan model, WT B pilot

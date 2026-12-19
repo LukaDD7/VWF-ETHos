@@ -4,6 +4,8 @@
 
 [研究配置](../protocols/type2b_aim_md_20261214/study.json)列出待预实验确认的参数。[参考输入脚本](../scripts/pipeline/prepare_type2b_aim_inputs.py)生成序列、映射及固定界面表。结构修复、拓扑构建和后续计算从相应步骤的实际产物接续。
 
+2026-12-19，WT A Model 0 的首条正式 MD 和 Model 1 的 5 ns 验证均已进入生产。[轨迹快照、48 条台账和项目盘实测](../results/type2b_aim_md_20261214/20261219/README.md)。
+
 ## 0. 拉取分支和准备目录
 
 在服务器的 `VWF-ETHos` 仓库根目录用 Bash 执行。首次检出后，后续更新用 `git pull --ff-only`。
