@@ -27,7 +27,9 @@ def _col_letters_to_idx(letters: str) -> int:
     return idx - 1
 
 
-def _read_xlsx_sheet_stdlib(path: Path, sheet_name: str) -> list[list[Any]]:
+def _read_xlsx_sheet_stdlib(
+    path: Path, sheet_name: str, *, reject_formulas: bool = False,
+) -> list[list[Any]]:
     """Minimal stdlib .xlsx worksheet reader (sharedStrings + inlineStr + numeric)."""
     ns_main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     ns_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -62,7 +64,9 @@ def _read_xlsx_sheet_stdlib(path: Path, sheet_name: str) -> list[list[Any]]:
         if sheet_target is None:
             raise ValueError(f"Sheet {sheet_name!r} not found in {path}")
 
-        sheet_xml_path = sheet_target if sheet_target.startswith("xl/") else f"xl/{sheet_target.lstrip('/')}"
+        # Some writers (including openpyxl) emit absolute package targets.
+        sheet_target = sheet_target.lstrip("/")
+        sheet_xml_path = sheet_target if sheet_target.startswith("xl/") else f"xl/{sheet_target}"
         rows_out: list[list[Any]] = []
         with zf.open(sheet_xml_path) as f:
             for event, elem in ET.iterparse(f, events=("end",)):
@@ -71,6 +75,8 @@ def _read_xlsx_sheet_stdlib(path: Path, sheet_name: str) -> list[list[Any]]:
                     max_col = -1
                     for c in elem.findall(f"{{{ns_main}}}c"):
                         ref = c.attrib.get("r", "")
+                        if reject_formulas and c.find(f"{{{ns_main}}}f") is not None:
+                            raise ValueError(f"Expected a literal cell value at {sheet_name}!{ref}")
                         m = _CELL_COL_RE.match(ref)
                         col_idx = _col_letters_to_idx(m.group(1)) if m else (max_col + 1)
                         ctype = c.attrib.get("t", "")
@@ -96,8 +102,12 @@ def _read_xlsx_sheet_stdlib(path: Path, sheet_name: str) -> list[list[Any]]:
         return rows_out
 
 
-def read_xlsx_sheet(path: Path, sheet_name: str) -> list[list[Any]]:
-    """Read an .xlsx worksheet into a list of rows (openpyxl preferred, stdlib fallback)."""
+def read_xlsx_sheet(
+    path: Path, sheet_name: str, *, reject_formulas: bool = False,
+) -> list[list[Any]]:
+    """Read .xlsx rows, or require literal cells for a signed input sheet."""
+    if reject_formulas:
+        return _read_xlsx_sheet_stdlib(path, sheet_name, reject_formulas=True)
     try:
         import openpyxl  # type: ignore[import-not-found]
 
