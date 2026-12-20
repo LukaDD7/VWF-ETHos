@@ -12,6 +12,7 @@ import pytest
 from vwf_agent.adapters.fulltext_slicer import FullTextHit, slice_fulltext_xml_for_allele
 from vwf_agent.llm_extractor import (
     PM3_PHASE_UNCONFIRMED,
+    PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED,
     QUOTE_ALLELE_MISMATCH,
     ExtractionBundle,
     extract_from_text_with_llm,
@@ -195,7 +196,7 @@ def test_quote_matches_full_variant_tokens_in_the_source(quote, passage, admitte
 @pytest.mark.parametrize(
     ("row_allele", "quote", "include_locator", "admitted"),
     [
-        ("c.3835G>A", "VWF:Ag 15%", True, True),
+        ("c.3835G>A", "VWF:Ag 15%", True, False),
         ("c.3835G>A", "VWF:Ag 15%", False, False),
         ("p.Val1279Ile", "c.3835G>A", True, False),  # Target appears only in the header.
         ("c.3835G>A and c.3797C>T", "VWF:Ag 15%", True, False),
@@ -216,7 +217,12 @@ def test_table_quote_needs_an_explicit_binding_to_the_verified_target_row(
     bundle = ExtractionBundle(source_pmid=hit.pmid, evidence_items=[item], cases=[])
     scoreable, held, _, _ = _prepare_extraction_hit(bundle, allele=TARGET, scope="VWD_1", hit=hit)
     assert bool(scoreable) is admitted
-    assert [e.exclusion_reason for e in held] == ([] if admitted else [QUOTE_ALLELE_MISMATCH])
+    expected_reason = (
+        PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED
+        if row_allele == "c.3835G>A" and include_locator and quote == "VWF:Ag 15%"
+        else QUOTE_ALLELE_MISMATCH
+    )
+    assert [e.exclusion_reason for e in held] == [expected_reason]
 
 
 def test_live_and_resumed_orchestrator_quarantine_the_same_evidence(tmp_path, monkeypatch) -> None:
@@ -235,7 +241,11 @@ def test_live_and_resumed_orchestrator_quarantine_the_same_evidence(tmp_path, mo
         "vwf_agent.orchestrator.LiteratureRetriever.retrieve",
         lambda *_, **__: SimpleNamespace(ok=True, mode="online_live", warnings=[], records=[record]),
     )
-    text = f"{OTHER_PHASE_QUOTE} {VALID_QUOTE}"
+    target_ps3_quote = (
+        "In vitro recombinant VWF binding assay for c.3835G>A showed reduced binding "
+        "versus wild-type control."
+    )
+    text = f"{OTHER_PHASE_QUOTE} {VALID_QUOTE} {target_ps3_quote}"
     xml = f"<article><sec><title>Discussion</title><p>{text.replace('>', '&gt;')}</p></sec></article>"
     cache = CheckpointStore(config.output_dir / "state.sqlite3")
     cache.cache_put(f"epmc_fulltext_xml:{pmcid}", "epmc_fulltext_xml", {"xml": xml})
@@ -243,7 +253,11 @@ def test_live_and_resumed_orchestrator_quarantine_the_same_evidence(tmp_path, mo
     items = [
         _evidence(hit, "35505650-E1", "PM3", OTHER_PHASE_QUOTE, phase_status="UNCONFIRMED"),
         _evidence(hit, "target-pm3", "PM3", VALID_QUOTE, phase_status="UNCONFIRMED"),
-        _evidence(hit, "target-ps3", "PS3", VALID_QUOTE, phase_status="UNCONFIRMED"),
+        _evidence(
+            hit, "target-ps3", "PS3",
+            target_ps3_quote,
+            phase_status="UNCONFIRMED", functional_controls_adequate=True,
+        ),
     ]
     response = ExtractionBundle(source_pmid=pmid, evidence_items=items, cases=[]).model_dump_json()
     calls = []

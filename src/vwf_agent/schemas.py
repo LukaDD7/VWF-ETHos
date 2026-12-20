@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -303,6 +303,7 @@ class LabMeasurement(Wire):
         "PLATELET_COUNT",
         "OTHER",
     ]
+    assay_name_raw: str | None = None
     value: float | None = None
     text_value: str | None = None
     unit: str | None = None  # e.g. "IU/mL", "IU/dL", "%", "ratio"
@@ -311,6 +312,35 @@ class LabMeasurement(Wire):
     method: str | None = None
     pre_treatment: bool | None = None
     baseline_healthy: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_assay_name(cls, value: Any) -> Any:
+        """Map known aliases to the closed enum while preserving source wording."""
+        if not isinstance(value, dict):
+            return value
+        payload = dict(value)
+        raw = payload.get("assay_name")
+        if not isinstance(raw, str):
+            return payload
+        normalized = " ".join(raw.split()).replace("–", "-").replace("−", "-")
+        normalized = re.sub(r"\s*/\s*", "/", normalized)
+        alias_to_enum = {
+            "vwf:ac": "OTHER",
+            "vwf:act": "OTHER",
+            "vwf:rco/vwf:ag": "OTHER",
+            "vwf:cb/vwf:ag": "OTHER",
+            "vwf:act/vwf:ag": "OTHER",
+            "vwf:ac/vwf:ag": "OTHER",
+            "vwf:activity/vwf:ag": "OTHER",
+        }
+        mapped = alias_to_enum.get(normalized.casefold())
+        if mapped is not None:
+            payload["assay_name"] = mapped
+            payload["assay_name_raw"] = payload.get("assay_name_raw") or raw
+            if not payload.get("method"):
+                payload["method"] = f"Source assay label: {raw}"
+        return payload
 
     def to_iu_per_ml(self) -> float | None:
         """Convert VWF/FVIII quantitative value to IU/mL when unit is known."""

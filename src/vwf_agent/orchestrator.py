@@ -271,6 +271,34 @@ def _apply_held_evidence_review(card: PathogenicityCard06A, held_items: list[Evi
             "PP4 held pending VWD 2B-specific phenotype support",
             "VWD_2B_SPECIFIC_PHENOTYPE_EVIDENCE_FOR_PP4",
         ),
+        "PS4_NORMAL_PHENOTYPE_CONFLICT": (
+            "PS4 held because the quoted source describes a normal or near-normal phenotype",
+            "PS4_NORMAL_PHENOTYPE_CONFLICT_REQUIRES_REVIEW",
+        ),
+        "PS3_ASSAY_VERIFICATION_REQUIRED": (
+            "PS3 held pending review of experimental assay and controls",
+            "PS3_EXPERIMENTAL_ASSAY_AND_CONTROLS_REVIEW",
+        ),
+        "PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED": (
+            "PS3 held because the quote does not establish experimental functional validation",
+            "PS3_EXPERIMENTAL_FUNCTIONAL_VALIDATION_REQUIRED",
+        ),
+        "PS3_VARIANT_SUMMARY_NOT_ADMISSIBLE": (
+            "PS3 held because the source granularity is a variant summary",
+            "PS3_CASE_OR_EXPERIMENT_LEVEL_SOURCE_REQUIRED",
+        ),
+        "PS3_MISSING_EXPERIMENTAL_CONTROLS": (
+            "PS3 held pending experimental control adequacy review",
+            "PS3_EXPERIMENTAL_CONTROL_ADEQUACY_REVIEW",
+        ),
+        "PS3_PP4_SAME_QUOTE_CONFLICT": (
+            "PS3 and PP4 from the same normalized quote cannot both be adopted",
+            "PS3_PP4_SAME_SOURCE_QUOTE_CONFLICT_REVIEW",
+        ),
+        "PP4_DUAL_GENE_UNCONFIRMED_PHASE": (
+            "PP4 held because the quote mixes non-VWF gene variants with unconfirmed phase",
+            "PP4_DUAL_GENE_UNCONFIRMED_PHASE_REVIEW",
+        ),
     }
     human_reasons = list(card.human_review_reasons)
     missing_evidence = list(card.missing_evidence)

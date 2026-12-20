@@ -45,6 +45,13 @@ class ExtractionBundle(Wire):
 _DETERMINISTIC_CRITERIA = {"BA1", "BS1", "PM2", "PM2_SUPPORTING", "PP3", "BP4"}
 QUOTE_ALLELE_MISMATCH = "QUOTE_ALLELE_MISMATCH"
 PM3_PHASE_UNCONFIRMED = "PHASE_UNCONFIRMED_AWAITING_INDEPENDENT_EVIDENCE"
+PS4_NORMAL_PHENOTYPE_CONFLICT = "PS4_NORMAL_PHENOTYPE_CONFLICT"
+PS3_ASSAY_VERIFICATION_REQUIRED = "PS3_ASSAY_VERIFICATION_REQUIRED"
+PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED = "PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED"
+PS3_VARIANT_SUMMARY_NOT_ADMISSIBLE = "PS3_VARIANT_SUMMARY_NOT_ADMISSIBLE"
+PS3_MISSING_EXPERIMENTAL_CONTROLS = "PS3_MISSING_EXPERIMENTAL_CONTROLS"
+PS3_PS4_PP4_SAME_QUOTE_CONFLICT = "PS3_PP4_SAME_QUOTE_CONFLICT"
+PP4_DUAL_GENE_UNCONFIRMED_PHASE = "PP4_DUAL_GENE_UNCONFIRMED_PHASE"
 
 _CDNA_POSITION = r"(?:-?|\*)\d+(?:[+-]\d+)?"
 _CDNA_MENTION = re.compile(
@@ -491,6 +498,79 @@ def _ps4_case_evidence_is_sufficient(
     return len(distinct_case_ids) >= 2 and (len(distinct_families) >= 2 or len(distinct_patients) >= 2)
 
 
+_NORMAL_PHENOTYPE_RE = re.compile(
+    r"(?:\(\s*near\s*\)\s*normal|\bnear[-\s]?normal\b|"
+    r"\bnormal\s+laboratory\s+phenotype\b|"
+    r"\bnormal\s+(?:laboratory|clinical)\s+(?:profile|findings?)\b|"
+    r"\bnormal\s+(?:laboratory\s+)?phenotype\b)",
+    flags=re.IGNORECASE,
+)
+
+_EXPERIMENTAL_DESIGN_RE = re.compile(
+    r"\b(?:in\s+vitro|recombinant|express(?:ion|ed)?|transfect(?:ion|ed)?|"
+    r"site[-\s]directed\s+mutagenesis|variant\s+construct|purified\s+protein|"
+    r"cell[-\s]based)\b",
+    flags=re.IGNORECASE,
+)
+_FUNCTIONAL_READOUT_RE = re.compile(
+    r"\b(?:binding\s+(?:assay|kinetics|affinity)|functional\s+assay|"
+    r"activity\s+assay|platelet\s+binding|collagen\s+binding|"
+    r"factor\s+viii\s+binding|protein\s+secretion|multimer\s+assembly|"
+    r"western\s+blot|flow\s+cytometry|biolayer\s+interferometry|"
+    r"surface\s+plasmon\s+resonance)\b",
+    flags=re.IGNORECASE,
+)
+_EXPERIMENTAL_CONTROL_RE = re.compile(
+    r"\b(?:wild[-\s]?type|wt\b|controls?|reference\s+(?:construct|protein|sample)|"
+    r"empty\s+vector|mock[-\s]?transfect(?:ed|ion)|negative\s+control|positive\s+control)\b",
+    flags=re.IGNORECASE,
+)
+_NON_VWF_VARIANT_RE = re.compile(
+    r"\b(?:F5|factor\s+V|CFH|CFI|CD46|MCP|DGKE|GP1BA|ADAMTS13|"
+    r"SERPINC1|PROC|PROS1|F2|FGA|FGB|FGG)\b[^.;]{0,100}\b(?:c\.|p\.)"
+    r"|\b(?:c\.[^\s,;/]+|p\.[^\s,;/]+)[^.;]{0,100}\b(?:F5|factor\s+V|CFH|CFI|"
+    r"CD46|MCP|DGKE|GP1BA|ADAMTS13|SERPINC1|PROC|PROS1|F2|FGA|FGB|FGG)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _normalized_quote_key(value: str | None) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", (value or "").casefold()))
+
+
+def _ps3_gate_reason(item: EvidenceItem) -> str | None:
+    quote = item.verbatim_quote or ""
+    lowered = quote.casefold()
+    if item.granularity == "VARIANT_SUMMARY":
+        return PS3_VARIANT_SUMMARY_NOT_ADMISSIBLE
+    if "in silico" in lowered:
+        return PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED
+    if not _EXPERIMENTAL_DESIGN_RE.search(quote) or not _FUNCTIONAL_READOUT_RE.search(quote):
+        return PS3_EXPERIMENTAL_FUNCTIONAL_EVIDENCE_REQUIRED
+    if item.functional_controls_adequate is not True or not _EXPERIMENTAL_CONTROL_RE.search(quote):
+        return PS3_MISSING_EXPERIMENTAL_CONTROLS
+    return None
+
+
+def _gate_reason(
+    item: EvidenceItem,
+    quote_conflicts: set[tuple[str, str, str]],
+    default_source_pmid: str,
+) -> str | None:
+    code = item.code.strip().upper()
+    quote_key = _normalized_quote_key(item.verbatim_quote)
+    conflict_key = (item.allele_key, item.source_pmid or default_source_pmid, quote_key)
+    if code in {"PS3", "PP4"} and conflict_key in quote_conflicts:
+        return PS3_PS4_PP4_SAME_QUOTE_CONFLICT
+    if code == "PS4" and _NORMAL_PHENOTYPE_RE.search(item.verbatim_quote or ""):
+        return PS4_NORMAL_PHENOTYPE_CONFLICT
+    if code == "PS3":
+        return _ps3_gate_reason(item)
+    if code == "PP4" and item.phase_status == "UNCONFIRMED" and _NON_VWF_VARIANT_RE.search(item.verbatim_quote or ""):
+        return PP4_DUAL_GENE_UNCONFIRMED_PHASE
+    return None
+
+
 def prepare_bundle_for_06a(
     bundle: ExtractionBundle,
     *,
@@ -534,6 +614,17 @@ def prepare_bundle_for_06a(
     scoreable_items: list[EvidenceItem] = []
     held_items: list[EvidenceItem] = []
     requires_2b_specificity = disease_subtype == "VWD_2B"
+    quote_code_groups: dict[tuple[str, str, str], set[str]] = {}
+    for candidate in bundle.evidence_items:
+        candidate_code = candidate.code.strip().upper()
+        quote_key = _normalized_quote_key(candidate.verbatim_quote)
+        if candidate_code not in {"PS3", "PP4"} or not quote_key:
+            continue
+        group_key = (candidate.allele_key, candidate.source_pmid or bundle.source_pmid, quote_key)
+        quote_code_groups.setdefault(group_key, set()).add(candidate_code)
+    quote_conflicts = {
+        group_key for group_key, codes in quote_code_groups.items() if {"PS3", "PP4"}.issubset(codes)
+    }
 
     for item in bundle.evidence_items:
         updates: dict[str, Any] = {"adopted": None, "exclusion_reason": None}
@@ -552,7 +643,14 @@ def prepare_bundle_for_06a(
         normalized_item = item.model_copy(update=updates)
 
         code = normalized_item.code.strip().upper()
-        if code == "PP1" and not _pp1_family_evidence_is_sufficient(normalized_item, normalized_cases):
+        admission_reason = _gate_reason(normalized_item, quote_conflicts, bundle.source_pmid)
+        if admission_reason:
+            normalized_item = normalized_item.model_copy(update={
+                "adopted": False,
+                "exclusion_reason": admission_reason,
+            })
+            held_items.append(normalized_item)
+        elif code == "PP1" and not _pp1_family_evidence_is_sufficient(normalized_item, normalized_cases):
             normalized_item = normalized_item.model_copy(
                 update={
                     "adopted": False,
@@ -670,7 +768,13 @@ def extract_from_text_with_llm(
         "primary patient/family observations and primary functional, segregation, or "
         "case-level observations explicitly stated in the supplied passage. For each "
         "CaseFamilyRecord preserve exact laboratory values and units, ratios, multimer "
-        "results, zygosity, and phase when present. Candidate EvidenceItem codes may "
+        "results, zygosity, and phase when present. Legal LabMeasurement assay_name values "
+        "include VWF:Ag, VWF:RCo, VWF:GPIbM, VWF:GPIbR, VWF:GPIb, VWF:CB, FVIII:C, "
+        "VWFpp, VWFpp/VWF:Ag, VWF:FVIIIB, LD-RIPA, HD-RIPA, DDAVP_1H_4H_CLEARANCE, "
+        "PLATELET_COUNT, and OTHER. For aliases such as VWF:Ac or VWF:Act and ratios "
+        "such as VWF:RCo/VWF:Ag, VWF:CB/VWF:Ag, or VWF:Act/VWF:Ag, use OTHER and "
+        "preserve the exact original label in assay_name_raw or method. Do not use any "
+        "other assay_name values. Candidate EvidenceItem codes may "
         "include PS3, PS4, PP1, PP4, PM3, and BS4 when the passage supports them. "
         "Never emit BA1, BS1, PM2, PM2_Supporting, PP3, BP4, or DATABASE_LABEL. "
         "Never calculate ACMG/ClinGen classifications, Tavtigian points, or VWD subtype "
