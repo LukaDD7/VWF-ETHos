@@ -6,6 +6,8 @@
 
 2026-12-19，WT A Model 0 的首条正式 MD 和 Model 1 的 5 ns 验证均已进入生产。[轨迹快照、48 条台账和项目盘实测](../results/type2b_aim_md_20261214/20261219/README.md)。
 
+2026-12-20 02:42 UTC 已核实续跑。Model 1 紧凑态验证完成 5.000 ns（501 帧）。原双卡作业在 12 月 19 日 20:22 UTC 被平台按资源利用率规则自动回收，Model 0 末帧为 16.870 ns。停机轨迹和检查点均已归档到 `agentend2end`。Model 0 通过原 TPR 从 16.3126 ns 的检查点续写，新帧已通过 `gmx check`。续跑用公共科研项目的单张 H200，优先级 NORMAL，失败保留 120 分钟，30 分钟巡检已覆盖新作业。[原作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-b46a1455-c867-4f79-8864-49ee14195f2b?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6) · [续跑作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-53cde2ab-625d-4d87-9370-5b1774f0c59a?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6)
+
 ## 0. 拉取分支和准备目录
 
 在服务器的 `VWF-ETHos` 仓库根目录用 Bash 执行。首次检出后，后续更新用 `git pull --ff-only`。
