@@ -40,6 +40,8 @@ class CheckpointStore:
         "ncbi_esummary",
         "europe_pmc",
         "europe_pmc_pmid",
+        "ncbi_pmc_fulltext_xml",
+        "pubmed_abstract_xml",
     }
 
     def __init__(self, db_path: Path, *, shared_cache_path: Path | None = None) -> None:

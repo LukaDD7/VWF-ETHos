@@ -34,6 +34,8 @@ FullTextFetchFailure = Literal[
     "TIMEOUT_OR_NETWORK", "XML_TOO_LARGE", "HTTP_UNAVAILABLE",
 ]
 FullTextFetchStatus = Literal[FullTextFetchFailure, "FETCHED_XML", "NO_PMCID", "PARSE_ERROR", "DRY_RUN"]
+EvidenceSourceProvider = Literal["europe_pmc", "ncbi_pmc", "ncbi_pubmed_abstract"]
+EvidenceContentScope = Literal["FULLTEXT_XML", "ABSTRACT_ONLY"]
 FULLTEXT_FETCH_FAILURES = frozenset(get_args(FullTextFetchFailure))
 
 
@@ -66,7 +68,9 @@ def classify_epmc_fetch_error(error: Exception) -> FullTextFetchFailure:
 
 class FullTextHit(Wire):
     pmid: str
-    pmcid: str
+    pmcid: str | None = None
+    source_provider: EvidenceSourceProvider = "europe_pmc"
+    content_scope: EvidenceContentScope = "FULLTEXT_XML"
     allele_key: str
     section_type: Literal["PARAGRAPH", "TABLE_ROW"]
     locator: str
@@ -80,6 +84,8 @@ class FullTextHit(Wire):
 class FullTextSliceResult(Wire):
     pmid: str
     pmcid: str | None = None
+    source_provider: EvidenceSourceProvider = "europe_pmc"
+    content_scope: EvidenceContentScope = "FULLTEXT_XML"
     allele_key: str
     fetch_status: FullTextFetchStatus
     xml_sha256: str | None = None
@@ -177,6 +183,7 @@ def slice_fulltext_xml_for_allele(
     allele: NormalizedAllele,
     pmid: str,
     pmcid: str,
+    source_provider: EvidenceSourceProvider = "europe_pmc",
     max_hits: int = 20,
 ) -> FullTextSliceResult:
     """Slice JATS XML paragraphs and table rows matching or conflicting with target allele."""
@@ -187,6 +194,7 @@ def slice_fulltext_xml_for_allele(
         return FullTextSliceResult(
             pmid=pmid,
             pmcid=pmcid,
+            source_provider=source_provider,
             allele_key=allele.allele_key,
             fetch_status="PARSE_ERROR",
             xml_sha256=xml_hash,
@@ -219,6 +227,7 @@ def slice_fulltext_xml_for_allele(
                     FullTextHit(
                         pmid=pmid,
                         pmcid=pmcid,
+                        source_provider=source_provider,
                         allele_key=allele.allele_key,
                         section_type="PARAGRAPH",
                         locator=f"{pmcid} | sec:{sec_title or 'body'} | p#{p_idx}",
@@ -232,6 +241,7 @@ def slice_fulltext_xml_for_allele(
                     FullTextHit(
                         pmid=pmid,
                         pmcid=pmcid,
+                        source_provider=source_provider,
                         allele_key=allele.allele_key,
                         section_type="PARAGRAPH",
                         locator=f"{pmcid} | sec:{sec_title or 'body'} | p#{p_idx}",
@@ -273,6 +283,7 @@ def slice_fulltext_xml_for_allele(
                 hit = FullTextHit(
                     pmid=pmid,
                     pmcid=pmcid,
+                    source_provider=source_provider,
                     allele_key=allele.allele_key,
                     section_type="TABLE_ROW",
                     locator=f"{pmcid} | {label} | row#{row_num}",
@@ -289,11 +300,72 @@ def slice_fulltext_xml_for_allele(
     return FullTextSliceResult(
         pmid=pmid,
         pmcid=pmcid,
+        source_provider=source_provider,
         allele_key=allele.allele_key,
         fetch_status="FETCHED_XML",
         xml_sha256=xml_hash,
         allele_matched_hits=matched_hits,
         conflicting_allele_hits=conflict_hits,
+    )
+
+
+def slice_pubmed_abstract_xml_for_allele(
+    xml_text: str,
+    *,
+    allele: NormalizedAllele,
+    pmid: str,
+    max_hits: int = 20,
+) -> FullTextSliceResult:
+    """Anchor PubMed title/abstract text without representing it as full text."""
+    xml_hash = sha256_bytes(xml_text.encode("utf-8"))
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        return FullTextSliceResult(
+            pmid=pmid,
+            allele_key=allele.allele_key,
+            fetch_status="PARSE_ERROR",
+            source_provider="ncbi_pubmed_abstract",
+            content_scope="ABSTRACT_ONLY",
+            xml_sha256=xml_hash,
+            error_message=str(exc)[:300],
+        )
+
+    parts: list[str] = []
+    for element in root.iter():
+        if _strip_ns(element.tag) in {"ArticleTitle", "AbstractText"}:
+            value = _clean_elem_text(element)
+            if value:
+                parts.append(value)
+    text = " ".join(parts)
+    verdict, tokens = classify_allele_hit(text, allele)
+    matched_hits: list[FullTextHit] = []
+    conflicting_hits: list[FullTextHit] = []
+    if text and verdict in {"ALLELE_MATCHED", "CONFLICTING_ALLELE_DETECTED"}:
+        hit = FullTextHit(
+            pmid=pmid,
+            source_provider="ncbi_pubmed_abstract",
+            content_scope="ABSTRACT_ONLY",
+            allele_key=allele.allele_key,
+            section_type="PARAGRAPH",
+            locator=f"PMID {pmid} | ABSTRACT",
+            matched_tokens=tokens,
+            allele_match_verdict=verdict,
+            verbatim_text=text[:1200],
+        )
+        if verdict == "ALLELE_MATCHED":
+            matched_hits.append(hit)
+        else:
+            conflicting_hits.append(hit)
+    return FullTextSliceResult(
+        pmid=pmid,
+        allele_key=allele.allele_key,
+        fetch_status="FETCHED_XML",
+        source_provider="ncbi_pubmed_abstract",
+        content_scope="ABSTRACT_ONLY",
+        xml_sha256=xml_hash,
+        allele_matched_hits=matched_hits[:max_hits],
+        conflicting_allele_hits=conflicting_hits[:max_hits],
     )
 
 
