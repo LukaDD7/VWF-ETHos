@@ -1,0 +1,91 @@
+{
+  "checked_at_utc": "2026-12-20T14:11:00Z",
+  "runs": [
+    {
+      "run_id": "WT_A_extended_rep03",
+      "checkpoint": {
+        "filename": "prod.cpt",
+        "outputs": [
+          {
+            "filename": "/inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_extended_rep03/prod.log",
+            "file_offset_high": "0",
+            "file_offset_low": "13512400",
+            "file_checksum_size": "1048576",
+            "file_checksum": "35544527abb96af80d442c53d5dbb528",
+            "verified": true
+          },
+          {
+            "filename": "/inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_extended_rep03/prod.xtc",
+            "file_offset_high": "0",
+            "file_offset_low": "86563096",
+            "file_checksum_size": "1048576",
+            "file_checksum": "7a0c0a1722d290c23f991d93ff91310f",
+            "verified": true
+          },
+          {
+            "filename": "/inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_extended_rep03/prod.edr",
+            "file_offset_high": "0",
+            "file_offset_low": "14219172",
+            "file_checksum_size": "1048576",
+            "file_checksum": "88b29436c9df65671f017ddafbcb4aad",
+            "verified": true
+          }
+        ],
+        "step": 22355200.0,
+        "time_ps": 44710.4,
+        "exit_code": 0
+      },
+      "modified_at_utc": "2026-12-20T13:56:43Z",
+      "trajectory": {
+        "exit_code": 0,
+        "modified_utc": "2026-12-20T14:10:44Z",
+        "frames": 4530,
+        "interval_ps": 10.0,
+        "latest_ns": 45.29
+      }
+    },
+    {
+      "run_id": "WT_A_compact_rep01",
+      "checkpoint": {
+        "filename": "prod.cpt",
+        "outputs": [
+          {
+            "filename": "/inspire/hdd/project/project-public/mengweicheng-240108120092/lzy/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_compact_rep01/prod.log",
+            "file_offset_high": "0",
+            "file_offset_low": "6611746",
+            "file_checksum_size": "1048576",
+            "file_checksum": "51dbb4d701125f728e78ed3bc231152e",
+            "verified": true
+          },
+          {
+            "filename": "/inspire/hdd/project/project-public/mengweicheng-240108120092/lzy/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_compact_rep01/prod.xtc",
+            "file_offset_high": "0",
+            "file_offset_low": "42219240",
+            "file_checksum_size": "1048576",
+            "file_checksum": "b4d57e3cbc47d6cbe24649492aa5ab7f",
+            "verified": true
+          },
+          {
+            "filename": "/inspire/hdd/project/project-public/mengweicheng-240108120092/lzy/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_compact_rep01/prod.edr",
+            "file_offset_high": "0",
+            "file_offset_low": "6943332",
+            "file_checksum_size": "1048576",
+            "file_checksum": "d07444a4a87228d58d4734f0241903c1",
+            "verified": true
+          }
+        ],
+        "step": 10915400.0,
+        "time_ps": 21830.8,
+        "exit_code": 0
+      },
+      "modified_at_utc": "2026-12-20T14:10:06Z",
+      "trajectory": {
+        "exit_code": 0,
+        "modified_utc": "2026-12-20T14:10:48Z",
+        "frames": 2187,
+        "interval_ps": 10.0,
+        "latest_ns": 21.86
+      }
+    }
+  ]
+}

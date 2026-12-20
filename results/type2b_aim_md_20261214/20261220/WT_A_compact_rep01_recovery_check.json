@@ -1,0 +1,107 @@
+{
+  "timestamp_utc": "2026-12-20T13:54:02Z",
+  "source": "/inspire/hdd/project/project-public/mengweicheng-240108120092/lzy/vwf-type2b-aim-20261214/md_48_20261219/runs/WT_A_compact_rep01",
+  "archive": "/inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/md_48_20261219/recovery/20261220T132840Z_WT_A_compact_rep01/WT_A_compact_rep01",
+  "failure": "GROMACS file input/output error while writing the production checkpoint",
+  "checkpoints": [
+    {
+      "file": "prod.cpt",
+      "size": 7798168,
+      "returncode": 0,
+      "step": "10607300",
+      "time_ps": "21214.600000",
+      "files": [
+        {
+          "filename": "prod.log",
+          "offset": 6419347,
+          "checksum_size": 1048576,
+          "expected": "7e66328c5f72da4af85ca8d091849ab3",
+          "actual": "7e66328c5f72da4af85ca8d091849ab3",
+          "match": true
+        },
+        {
+          "filename": "prod.xtc",
+          "offset": 41011788,
+          "checksum_size": 1048576,
+          "expected": "11417e4682d56b2913ade5bc72af74ef",
+          "actual": "11417e4682d56b2913ade5bc72af74ef",
+          "match": true
+        },
+        {
+          "filename": "prod.edr",
+          "offset": 6747444,
+          "checksum_size": 1048576,
+          "expected": "3c8f40530c4fbc041276a62d79437e16",
+          "actual": "3c8f40530c4fbc041276a62d79437e16",
+          "match": true
+        }
+      ],
+      "valid": true
+    },
+    {
+      "file": "prod_prev.cpt",
+      "size": 7798168,
+      "returncode": 0,
+      "step": "10295400",
+      "time_ps": "20590.800000",
+      "files": [
+        {
+          "filename": "prod.log",
+          "offset": 6231147,
+          "checksum_size": 1048576,
+          "expected": "ca285d411a03d9797c2afbf6d410b8af",
+          "actual": "ca285d411a03d9797c2afbf6d410b8af",
+          "match": true
+        },
+        {
+          "filename": "prod.xtc",
+          "offset": 39806668,
+          "checksum_size": 1048576,
+          "expected": "d45ef46e199720c6ec1c4e33838dd8ab",
+          "actual": "d45ef46e199720c6ec1c4e33838dd8ab",
+          "match": true
+        },
+        {
+          "filename": "prod.edr",
+          "offset": 6549012,
+          "checksum_size": 1048576,
+          "expected": "40f06dcae68e8853de83e29d96538e47",
+          "actual": "40f06dcae68e8853de83e29d96538e47",
+          "match": true
+        }
+      ],
+      "valid": true
+    },
+    {
+      "file": "prod_step10918900.cpt",
+      "size": 0,
+      "returncode": 1,
+      "step": null,
+      "time_ps": null,
+      "files": [],
+      "valid": false,
+      "diagnostic": "                       :-) GROMACS - gmx dump, 2024.6 (-:\n\nExecutable:   /inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/charmm_gui_9756165465/h200_runtime/gromacs-2024.6-sm90/bin/gmx\nData prefix:  /inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/charmm_gui_9756165465/h200_runtime/gromacs-2024.6-sm90\nWorking dir:  /inspire/hdd/project/project-public/mengweicheng-240108120092\nCommand line:\n  gmx dump -cp /inspire/hdd/global_user/mengweicheng-240108120092/lzy/projects/vwf-type2b-aim-20261214/md_48_20261219/recovery/20261220T132840Z_WT_A_compact_rep01/WT_A_compact_rep01/prod_step10918900.cpt\n\n\n-------------------------------------------------------\nProgram:     gmx dump, version 2024.6\nSource file: src/gromacs/fileio/checkpoint.cpp (line 1111)\n\nFatal error:\nThe checkpoint file is empty/corrupted, or maybe you are out of disk space?\n\nFor more information and tips for troubleshooting, please check the GROMACS\nwebsite at https://manual.gromacs.org/current/user-guide/run-time-errors.html\n-------------------------------------------------------\n"
+    }
+  ],
+  "xtc_check": {
+    "exit_code": 0,
+    "frames_and_dt_ps": [
+      [
+        "2184",
+        "10"
+      ]
+    ],
+    "first_frame_zero": true,
+    "last_frame_ns": 21.83
+  },
+  "project_disk": {
+    "total": 87960930222080,
+    "used": 62210890006528,
+    "free": 25750040215552
+  },
+  "disk_io_probe": {
+    "bytes": 10485760,
+    "write_fsync_readback": "passed"
+  },
+  "ready_for_retry": true
+}

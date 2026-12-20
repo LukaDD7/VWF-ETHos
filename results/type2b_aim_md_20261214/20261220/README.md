@@ -4,14 +4,22 @@
 
 | 轨迹 | 起点与种子 | 已核验进度 |
 | --- | --- | --- |
-| WT_A_extended_rep03 | WT A Model 0，CHARMM-GUI 作业 9756165465，202603 | 200 ns 正式 MD 已归档到 19.220 ns，仍在生产 |
+| WT_A_extended_rep03 | WT A Model 0，CHARMM-GUI 作业 9756165465，202603 | 200 ns 正式 MD 已归档到 19.220 ns，14:11 UTC 核验生产轨迹已达 45.290 ns |
 | WT_A_compact_pilot02 | WT A Model 1，沿用已核验的 WT A CHARMM-GUI 参数 | 5.000 ns 短跑完成，501 帧 |
-| WT_A_compact_rep01 | Model 1 的 4.80 ns 帧，重新溶剂化，202601 | 双精度最小化通过，Fmax 92.18 kJ/(mol·nm)，已在同一张 H200 上进入平衡 |
+| WT_A_compact_rep01 | Model 1 的 4.80 ns 帧，重新溶剂化，202601 | 双精度最小化及 NVT、四段 NPT 完成，14:11 UTC 核验恢复后正式 MD 已达 21.860 ns |
 | WT_A_compact_rep02 | 同一个紧凑态起点，独立初速度种子 202602 | 运行规格已核对，等待并跑位置 |
 
 正式轨迹从 16.3126 ns 的检查点恢复后继续使用原版 TPR。伸展态及紧凑态正式副本各有独立输出目录和 CPU 核。续跑作业位于分布式训练空间的公共科研项目，优先级 NORMAL，平台失败保留 120 分钟，每 30 分钟查询一次。2026-12-20 04:06–04:09 UTC，Model 0 生产与 compact rep01 平衡共用一张卡，利用率 92–100%，显存 1,405 MiB。紧凑态完成 NVT 和四段 NPT 后进入生产。[续跑作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-53cde2ab-625d-4d87-9370-5b1774f0c59a?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6) · [原始 CHARMM-GUI 包](../../../reference/charmm_gui/WT_A/model_0_job_9756165465/README.md) · [48 条台账](md48_ledger.tsv) · [能量最小化检查](WT_A_compact_rep01_em_check.json) · [同卡遥测](h200_live_shared_worker.csv)
 
 本目录包含 Model 0 的 18.000–19.000 ns 片段和 Model 1 完整的 0–5.000 ns 预跑。两份 XTC 各含 5,054 个蛋白与糖链原子，每 10 ps 一帧，配套 GRO 是各自片段的首帧。Model 0 的完整生产快照共 1,923 帧，末帧为 19.220 ns。19.2264 ns 检查点、原 TPR、对应的 XTC、EDR、日志和构象证据均已归档到 `agentend2end` 项目盘个人目录下的 `lzy/vwf-type2b-aim-20261214/md_48_20261219/snapshots/20261220_h200_charmm_gui`。计算容器里的 `project-public` 保留紧凑态正式副本输出。Model 0 的续写保存在个人研究目录。[校验值](SHA256SUMS) · [上次快照](../20261219/README.md)
+
+## 13:28 UTC 紧凑态生产检查点恢复
+
+紧凑态正式副本 `WT_A_compact_rep01` 于 13:28:40 UTC 在 GROMACS 写入生产检查点时因文件 I/O 错误退出。步数 10,918,900 对应的新检查点为零字节，已有检查点的时间为 21.2146 ns，配套 XTC、EDR 和日志在其记录偏移处的 MD5 均匹配。故障前 `gmx check` 成功读取 2,184 帧，末帧为 21.830 ns。项目盘完成 10 MiB 写入、fsync 与回读 SHA256 验证。故障输出和两个有效检查点已归档到 `agentend2end` 项目盘个人目录下的 `lzy/vwf-type2b-aim-20261214/md_48_20261219/recovery/20261220T132840Z_WT_A_compact_rep01`。[检查点核验](WT_A_compact_rep01_recovery_check.json)
+
+13:54:59 UTC 原分布式训练作业接收重试请求，使用原 TPR 从 21.2146 ns 续跑，重新积分检查点之后的部分。两条正式 MD 共用一张 H200。计算容器内增加了每 30 分钟读取两条轨迹和检查点的巡检，每 5 秒检查批次中的失败事件。遇到同类检查点 I/O 错误时，脚本先验证检查点及对应输出、备份故障文件并检查磁盘写入，再使用原批次的重试请求恢复。发现积分警告或两次重试的检查点相同时，记录诊断事件。脚本位于研究运行目录下的 `charmm_gui_9756165465/h200_runtime/monitor_active_md.py`。
+
+14:10:06 UTC 紧凑态新写出 21.8308 ns 检查点，14:11 UTC 核对其 XTC、EDR 和日志的 MD5 全部匹配。紧凑态和伸展态分别通过 2,187 帧和 4,530 帧的轨迹检查，最新时间为 21.860 ns 和 45.290 ns。恢复后的 32 次 GPU 采样平均利用率为 91.8%（79–99%），显存占用 1,387 MiB。巡检和自动处理同类故障的脚本已在当前计算容器运行，并用本次故障存档验证了恢复请求和重复检查点的判断。[续跑检查点核验](WT_A_resume_checkpoint_verify_20261220T1411Z.json) · [恢复后 GPU 遥测](h200_after_compact_resume_20261220.csv)
 
 ## 单张 H200 的 GROMACS 2024.6 短测
 
