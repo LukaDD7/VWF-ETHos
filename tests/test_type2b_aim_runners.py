@@ -78,6 +78,39 @@ class Type2BRunnerTests(unittest.TestCase):
         self.assertEqual(count, 48)
         self.assertEqual(spec["run"]["velocity_seed"], 202601)
 
+    def test_md_spec_factory_uses_each_charmm_gui_export_in_a_partial_batch(self):
+        config = ROOT / "protocols/type2b_aim_md_20261214/study.json"
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            conformers = {
+                "compact": {"directory": "compact-export", "coordinates": "compact.gro",
+                            "topology": "compact.top", "index": "compact.ndx"},
+                "extended": {"directory": "extended-export", "coordinates": "extended.gro",
+                             "topology": "extended.top", "index": "extended.ndx"},
+            }
+            manifest = base / "systems.json"
+            manifest.write_text(json.dumps({"systems": {"V1314A": {"A": {"conformers": conformers}}}}))
+            out = base / "batch"
+            with self.assertRaisesRegex(ValueError, "systems manifest variants"):
+                md_spec_factory.write_run_specs(config, manifest, out, "gmx")
+            self.assertFalse(out.exists())
+            self.assertEqual(md_spec_factory.write_run_specs(config, manifest, out, "gmx", allow_partial=True), 3)
+            for path in (out / "specs").glob("*.json"):
+                spec = json.loads(path.read_text())
+                name = spec["run"]["conformer"]
+                inputs = spec["inputs"]
+                self.assertEqual((path.parent / inputs["directory"]).resolve(), base / f"{name}-export")
+                self.assertEqual(inputs["coordinates"], f"{name}.gro")
+                self.assertEqual(inputs["topology"], f"{name}.top")
+                self.assertEqual(inputs["index"], f"{name}.ndx")
+            del conformers["extended"]
+            manifest.write_text(json.dumps({"systems": {"V1314A": {"A": {"conformers": conformers}}}}))
+            compact_only = base / "compact-only"
+            self.assertEqual(md_spec_factory.write_run_specs(config, manifest, compact_only, "gmx", allow_partial=True), 2)
+            self.assertEqual({p.stem for p in (compact_only / "specs").glob("*.json")}, {
+                "V1314A_A_compact_rep01", "V1314A_A_compact_rep02",
+            })
+
     def test_smd_spec_factory_writes_30_pilot_replicates(self):
         config = ROOT / "protocols/type2b_aim_md_20261214/study.json"
         study = json.loads(config.read_text(encoding="utf-8"))

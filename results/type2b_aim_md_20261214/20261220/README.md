@@ -34,6 +34,12 @@
 
 给 PDB 按包内位点表添加八条双唾液酸化 core 1 O-糖链，保留 C1272–C1458 二硫键并加 ACE、CT3 端基。在 Solution Builder 使用 CHARMM36m、CHARMM TIP3P、0.15 M KCl 并中和，导出原始 GROMACS 作业包，保存 CHARMM-GUI job ID。审核糖链、端基、坐标和拓扑后即可分别提交。已有两类起点对应余下 21 条变异 A 组 MD。重复编号与种子采用紧凑态 202601、202602 和伸展态 202603。[网页操作](../../../reference/charmm_gui/WT_A/README.md) · [研究执行手册](../../../docs/TYPE2B_AIM_MD_SERVER_RUN_20261214.md#3-从游离体系构建糖链和复合物)
 
+每份审核后的回包填到清单的 `systems[variant][A|B].conformers[compact|extended]` 下，提供 `directory`、`coordinates`、`topology`、`index` 和可选 `mdp_directory`。目录相对于清单，文件相对于各自的回包目录。分批生成时用 `--allow-partial`，清单只列本批已审核并准备运行的回包。
+
+```bash
+python scripts/pipeline/make_type2b_aim_md_run_specs.py   --systems-manifest <REVIEWED_EXPORTS.json> --out-dir <BATCH_DIR> --allow-partial
+```
+
 B 组 24 条需使用含糖的 AIM-A1–GPIbα 复合物。从 Model 0 的 10.05 ns 和 Model 1 的 1.65 ns 筛出两个 WT 草模。两者相对 1SQ0 受体的 AIM Cα RMSD 为 2.79 nm，均保留 56 个参考界面接触，距受体小于 2 Å 的 AIM 或糖链重原子均为零，A1 重原子分别为 5 和 8。后续需在局部松弛后复核两种取向、处理 GPIbα 低置信度尾段和修饰，再做 WT B 糖化及预跑。[B 组草模检查](wt_b_drafts.json)
 
 AIM-SMD 按现有手册从通过平衡检查的两类构象建固定长盒 OpenMM 体系，随后验证跨周期边界坐标和 CHARMM 力切换。两条并跑的测量来自 GROMACS 常规 MD。[SMD 操作](../../../docs/TYPE2B_AIM_MD_SERVER_RUN_20261214.md#6-openmm-aim-牵引)
