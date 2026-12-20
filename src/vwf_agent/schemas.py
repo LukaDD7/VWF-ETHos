@@ -12,6 +12,7 @@ Inspired by PDAC v3.0 (`ConfigDict(extra="forbid")`, zero improvisation):
 from __future__ import annotations
 
 import os
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -267,10 +268,18 @@ class EvidenceItem(Wire):
     adopted: bool | None = None
     exclusion_reason: str | None = None
 
+    @property
+    def is_unconfirmed_pm3(self) -> bool:
+        return self.phase_status == "UNCONFIRMED" and bool(
+            re.match(r"PM3(?:$|[_\s-])", self.code.strip(), re.IGNORECASE)
+        )
+
     @model_validator(mode="after")
-    def _enforce_database_label_flag(self) -> "EvidenceItem":
+    def _enforce_guard_flags(self) -> "EvidenceItem":
         if self.category == "DATABASE_LABEL" and not self.is_database_label_only:
             object.__setattr__(self, "is_database_label_only", True)
+        if self.is_unconfirmed_pm3 and not self.depends_on_unconfirmed_phase:
+            object.__setattr__(self, "depends_on_unconfirmed_phase", True)
         return self
 
 

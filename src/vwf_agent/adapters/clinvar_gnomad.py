@@ -52,6 +52,10 @@ class ClinVarSubmission(Wire):
 class ClinVarRecord(Wire):
     vcv_accession: str
     variation_id: str | None = None
+    grch38_chrom: str | None = None
+    grch38_pos: int | None = None
+    grch38_ref: str | None = None
+    grch38_alt: str | None = None
     review_status: str | None = None
     germline_classification: str | None = None
     last_evaluated: str | None = None
@@ -89,12 +93,67 @@ class ClinVarAdapter:
     """Parse ClinVar VCV XML into structured SCV records and reference-only evidence clues."""
 
     @staticmethod
+    def _grch38_variant_location(
+        vcv_el: ET.Element,
+        variation_id: str | None,
+    ) -> tuple[str, int, str, str] | None:
+        candidates: list[tuple[bool, str, int, str, str]] = []
+
+        for simple_allele in vcv_el.iter():
+            if simple_allele.tag.rsplit("}", 1)[-1] != "SimpleAllele":
+                continue
+            simple_variation_id = simple_allele.attrib.get("VariationID")
+            if variation_id and simple_variation_id and simple_variation_id != variation_id:
+                continue
+
+            for location in simple_allele.iter():
+                if location.tag.rsplit("}", 1)[-1] != "SequenceLocation":
+                    continue
+                if location.attrib.get("Assembly", "").upper() != "GRCH38":
+                    continue
+                chrom = (location.attrib.get("Chr") or "").removeprefix("chr").strip()
+                position_text = location.attrib.get("positionVCF") or location.attrib.get("start")
+                reference = (
+                    location.attrib.get("referenceAlleleVCF")
+                    or location.attrib.get("referenceAllele")
+                    or ""
+                ).strip().upper()
+                alternate = (
+                    location.attrib.get("alternateAlleleVCF")
+                    or location.attrib.get("alternateAllele")
+                    or ""
+                ).strip().upper()
+                if not chrom or not position_text or not reference or not alternate:
+                    continue
+                try:
+                    position = int(position_text)
+                except ValueError:
+                    continue
+                candidates.append(
+                    (
+                        location.attrib.get("forDisplay", "").lower() == "true",
+                        chrom,
+                        position,
+                        reference,
+                        alternate,
+                    )
+                )
+
+        displayed = [candidate for candidate in candidates if candidate[0]]
+        selected = displayed if displayed else candidates
+        unique_locations = list(dict.fromkeys(candidate[1:] for candidate in selected))
+        if len(unique_locations) != 1:
+            return None
+        return unique_locations[0]
+
+    @staticmethod
     def parse_vcv_xml(xml_text: str) -> ClinVarRecord:
         root = ET.fromstring(xml_text)
         vcv_found = root.find(".//VariationArchive")
         vcv_el = vcv_found if vcv_found is not None else root
         vcv_acc = vcv_el.attrib.get("Accession", "UNKNOWN_VCV")
         variation_id = vcv_el.attrib.get("VariationID")
+        grch38_location = ClinVarAdapter._grch38_variant_location(vcv_el, variation_id)
 
         # Support both 2024+ GermlineClassification and legacy ClinicalSignificance
         gc_el = vcv_el.find(".//Classifications/GermlineClassification")
@@ -176,6 +235,10 @@ class ClinVarAdapter:
         return ClinVarRecord(
             vcv_accession=vcv_acc,
             variation_id=variation_id,
+            grch38_chrom=grch38_location[0] if grch38_location else None,
+            grch38_pos=grch38_location[1] if grch38_location else None,
+            grch38_ref=grch38_location[2] if grch38_location else None,
+            grch38_alt=grch38_location[3] if grch38_location else None,
             review_status=review_status.strip() if review_status else None,
             germline_classification=germ_class.strip() if germ_class else None,
             last_evaluated=last_eval,

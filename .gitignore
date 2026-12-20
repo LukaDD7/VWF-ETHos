@@ -1,4 +1,6 @@
 .env
+data/raw/
+data/cache/
 outputs/
 output/
 .pytest_cache/

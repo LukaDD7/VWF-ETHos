@@ -12,9 +12,15 @@ Purpose:
 
 from __future__ import annotations
 
+import random
+import socket
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Literal
+
+from pydantic import Field
 
 from ..schemas import EvidenceItem, NormalizedAllele, Wire
 from ..store import CheckpointStore, sha256_bytes
@@ -32,6 +38,8 @@ class FullTextHit(Wire):
     matched_tokens: list[str]
     allele_match_verdict: AlleleMatchVerdict
     verbatim_text: str
+    # Internal provenance, excluding the column header supplied as extractor context.
+    table_row_text: str | None = Field(default=None, exclude=True)
 
 
 class FullTextSliceResult(Wire):
@@ -60,13 +68,15 @@ def fetch_epmc_fulltext_xml(
     online: bool = False,
     timeout_seconds: float = 12.0,
     max_bytes: int = 5_000_000,
+    max_attempts: int = 3,
+    base_backoff_seconds: float = 0.25,
 ) -> tuple[str | None, str, str | None]:
-    """Fetch JATS fullTextXML for a PMCID with SQLite caching and hard read deadline.
+    """Fetch JATS fullTextXML with bounded retry, a hard read deadline, and caching.
 
     Returns `(xml_text_or_none, status, error_message)`.
     """
-    import time
-
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least 1")
     pmcid_clean = pmcid.strip()
     cache_key = f"epmc_fulltext_xml:{pmcid_clean}"
     if store is not None:
@@ -78,31 +88,67 @@ def fetch_epmc_fulltext_xml(
         return None, "DRY_RUN", None
 
     url = f"{EUROPE_PMC_REST}/{pmcid_clean}/fullTextXML"
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "vwf-variant-agent/0.1 (vwf-agent@research.local)"},
+    last_error: Exception | None = None
+
+    for attempt in range(1, max_attempts + 1):
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "vwf-variant-agent/0.1 (vwf-agent@research.local)"},
+        )
+        deadline = time.monotonic() + timeout_seconds
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+                chunks: list[bytes] = []
+                total = 0
+                while True:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(
+                            f"Read deadline exceeded ({timeout_seconds}s) for {pmcid_clean}"
+                        )
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError(
+                            f"XML exceeded max_bytes ({max_bytes}) for {pmcid_clean}"
+                        )
+                xml_text = b"".join(chunks).decode("utf-8", errors="replace")
+            if store is not None:
+                store.cache_put(
+                    cache_key,
+                    "epmc_fulltext_xml",
+                    {"xml": xml_text, "fetch_attempts": attempt},
+                )
+            return xml_text, "FETCHED_XML", None
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
+            if attempt >= max_attempts or not _is_retryable_epmc_error(exc):
+                break
+            delay = base_backoff_seconds * (2 ** (attempt - 1))
+            time.sleep(delay * random.uniform(0.75, 1.25))
+
+    attempts = attempt
+    error_text = str(last_error)[:300] if last_error is not None else "Unknown HTTP error"
+    return None, "HTTP_UNAVAILABLE", f"attempts={attempts}; {error_text}"
+
+
+def _is_retryable_epmc_error(error: Exception) -> bool:
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in {429, 500, 502, 503, 504}
+    if isinstance(error, urllib.error.URLError):
+        reason = error.reason
+        return isinstance(
+            reason,
+            (TimeoutError, socket.timeout, ConnectionError, ConnectionResetError, ConnectionAbortedError),
+        )
+    return isinstance(
+        error,
+        (TimeoutError, socket.timeout, ConnectionError, ConnectionResetError, ConnectionAbortedError),
     )
-    deadline = time.monotonic() + timeout_seconds
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
-            chunks: list[bytes] = []
-            total = 0
-            while True:
-                if time.monotonic() > deadline:
-                    return None, "HTTP_UNAVAILABLE", f"Read deadline exceeded ({timeout_seconds}s) for {pmcid_clean}"
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-                if total > max_bytes:
-                    return None, "HTTP_UNAVAILABLE", f"XML exceeded max_bytes ({max_bytes}) for {pmcid_clean}"
-            xml_text = b"".join(chunks).decode("utf-8", errors="replace")
-        if store is not None:
-            store.cache_put(cache_key, "epmc_fulltext_xml", {"xml": xml_text})
-        return xml_text, "FETCHED_XML", None
-    except Exception as exc:  # noqa: BLE001
-        return None, "HTTP_UNAVAILABLE", str(exc)[:300]
 
 
 def slice_fulltext_xml_for_allele(
@@ -213,6 +259,7 @@ def slice_fulltext_xml_for_allele(
                     matched_tokens=tokens,
                     allele_match_verdict=verdict,
                     verbatim_text=full_row,
+                    table_row_text=full_row[len(header_prefix):],
                 )
                 if verdict == "ALLELE_MATCHED" and len(matched_hits) < max_hits:
                     matched_hits.append(hit)

@@ -438,6 +438,8 @@ def cmd_run_e2e(args: argparse.Namespace) -> int:
             online=args.online,
             execute_llm=args.execute_llm,
             env_file=Path(args.env_file) if args.env_file else None,
+            shared_cache_db=Path(args.shared_cache_db) if args.shared_cache_db else None,
+            backfill_failed_from=[Path(path) for path in args.backfill_failed_from],
         )
     )
     print(
@@ -549,6 +551,17 @@ def main() -> int:
     p_e2e.add_argument("--online", action="store_true", help="Execute ClinVar, gnomAD, literature, and full-text HTTP")
     p_e2e.add_argument("--execute-llm", action="store_true", help="Enable the isolated LLM extraction calls")
     p_e2e.add_argument("--env-file", default=None, help="Optional .env file loaded without overriding shell vars")
+    p_e2e.add_argument(
+        "--shared-cache-db",
+        default="data/cache/vwf_source_cache.sqlite3",
+        help="Shared successful source-response cache",
+    )
+    p_e2e.add_argument(
+        "--backfill-failed-from",
+        action="append",
+        default=[],
+        help="Import successful cache entries from a previous run output before retrying misses",
+    )
     p_e2e.set_defaults(func=cmd_run_e2e)
 
     args = parser.parse_args()

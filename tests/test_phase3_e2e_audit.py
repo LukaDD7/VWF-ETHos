@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from vwf_agent.adapters.fulltext_slicer import slice_fulltext_xml_for_allele
+from vwf_agent.adapters.clinvar_gnomad import ClinVarAdapter, GnomadClient
+from vwf_agent.adapters.fulltext_slicer import fetch_epmc_fulltext_xml, slice_fulltext_xml_for_allele
 from vwf_agent.adapters.predictors import (
     PredictorScores,
     PredictorSliceAdapter,
@@ -26,6 +28,8 @@ from vwf_agent.normalize import normalize_allele
 from vwf_agent.orchestrator import (
     EndToEndConfig,
     _apply_held_pp4_review,
+    _apply_held_evidence_review,
+    _allele_with_clinvar_coordinates,
     _fetch_fulltext_with_run_negative_cache,
     _matched_fulltext_hits,
     run_end_to_end_pilot,
@@ -366,6 +370,367 @@ def test_pp4_normalization_and_vwd_2b_specificity_gate() -> None:
     assert any("PP4 held" in reason for reason in held_card.human_review_reasons)
 
 
+def test_live5_v3_pp1_ps4_replay_rejects_single_case_claims() -> None:
+    allele_key = "GRCh38:chr12:6019621:G>T"
+    discussion_locator = "PMC10165513 | sec:DISCUSSION | p#12"
+    table_locator = "PMC10165513 | Table 7 | row#3"
+    discussion_quote = (
+        "However, the heterozygous variant (c.3797C>A) (rs61749370) was identified "
+        "as a likely pathogenic variant in one IC in family 3 in this study."
+    )
+    table_quote = "c.3797C>A | 42 | 13 | 36 | 18 | 69 | O+ve"
+    ps4 = _evidence(
+        evidence_id="37168293-PS4-1",
+        allele_key=allele_key,
+        code="PS4",
+        quote=discussion_quote,
+        category="CASE_SEGREGATION",
+        source_locator=discussion_locator,
+    )
+    pp1 = _evidence(
+        evidence_id="37168293-E1",
+        allele_key=allele_key,
+        code="PP1",
+        quote=table_quote,
+        category="CASE_SEGREGATION",
+        source_locator=table_locator,
+    )
+    discussion_case = CaseFamilyRecord(
+        case_uid="PMC10165513_37168293-F3-IC",
+        cohort_id="PMC10165513",
+        family_id="3",
+        allele_keys=[allele_key],
+        source_pmid="37168293",
+        source_locator=discussion_locator,
+    )
+    table_case = CaseFamilyRecord(
+        case_uid="PMC10165513_37168293-T7-R3",
+        cohort_id="PMC10165513",
+        allele_keys=[allele_key],
+        source_pmid="37168293",
+        source_locator=table_locator,
+    )
+
+    discussion_bundle = ExtractionBundle(
+        source_pmid="37168293",
+        evidence_items=[ps4],
+        cases=[discussion_case],
+    )
+    table_bundle = ExtractionBundle(
+        source_pmid="37168293",
+        evidence_items=[pp1],
+        cases=[table_case],
+    )
+    _, discussion_scoreable, held_ps4 = prepare_bundle_for_06a(
+        discussion_bundle,
+        pmcid="PMC10165513",
+        disease_subtype="VWD_2B",
+        passage_text=discussion_quote,
+    )
+    _, table_scoreable, held_pp1 = prepare_bundle_for_06a(
+        table_bundle,
+        pmcid="PMC10165513",
+        disease_subtype="VWD_2B",
+        passage_text=table_quote,
+    )
+
+    assert discussion_scoreable == []
+    assert table_scoreable == []
+    assert [(item.evidence_id, item.exclusion_reason) for item in held_ps4] == [
+        (
+            "37168293-PS4-1",
+            "PS4_REQUIRES_MULTIPLE_INDEPENDENT_PROBANDS_OR_CASE_CONTROL_SUPPORT",
+        )
+    ]
+    assert [(item.evidence_id, item.exclusion_reason) for item in held_pp1] == [
+        (
+            "37168293-E1",
+            "PP1_REQUIRES_FAMILY_LEVEL_COSEGREGATION_OF_MULTIPLE_AFFECTED_MEMBERS",
+        )
+    ]
+    assert all(item.adopted is False for item in [*held_ps4, *held_pp1])
+
+    allele = normalize_allele(
+        raw_hgvs_c="c.3797C>A",
+        raw_hgvs_p="p.Pro1266Gln",
+        grch38_chrom="12",
+        grch38_pos=6019621,
+        grch38_ref="G",
+        grch38_alt="T",
+        exon=28,
+    )
+    card = evaluate_06a(
+        allele=allele,
+        disease_subtype="VWD_2B",
+        inheritance_mode="AD",
+        evidence_items=[*discussion_scoreable, *table_scoreable],
+    )
+    _apply_held_evidence_review(card, [*held_ps4, *held_pp1])
+    assert card.candidate_class == "VUS"
+    assert not any(item.code == "PP4" for item in card.adopted_evidence)
+    assert card.human_review_required is True
+    assert card.status == "NEEDS_HUMAN_REVIEW"
+
+
+def test_pp1_and_ps4_gates_accept_explicit_family_and_independent_case_support() -> None:
+    allele_key = "NM_000552.5:c.3797C>A"
+    family_locator = "PMC9999999 | Fig. 2 | family A"
+    family_quote = (
+        "The variant co-segregated with disease in 3 affected family members, "
+        "including the proband, sister, and mother."
+    )
+    family_case = CaseFamilyRecord(
+        case_uid="PMC9999999_FAMILY_A",
+        cohort_id="PMC9999999",
+        family_id="A",
+        granularity="FAMILY_LEVEL",
+        allele_keys=[allele_key],
+        source_pmid="99999999",
+        source_locator=family_locator,
+    )
+    pp1_bundle = ExtractionBundle(
+        source_pmid="99999999",
+        evidence_items=[
+            _evidence(
+                evidence_id="pp1-adequate",
+                allele_key=allele_key,
+                code="PP1",
+                quote=family_quote,
+                category="CASE_SEGREGATION",
+                source_locator=family_locator,
+            )
+        ],
+        cases=[family_case],
+    )
+    _, pp1_scoreable, pp1_held = prepare_bundle_for_06a(
+        pp1_bundle,
+        pmcid="PMC9999999",
+        disease_subtype="VWD_2B",
+        passage_text=family_quote,
+    )
+
+    ps4_quote = (
+        "Three unrelated probands carrying the variant were found in this study, "
+        "which compared cases with 20 controls."
+    )
+    ps4_bundle = ExtractionBundle(
+        source_pmid="99999999",
+        evidence_items=[
+            _evidence(
+                evidence_id="ps4-adequate",
+                allele_key=allele_key,
+                code="PS4",
+                quote=ps4_quote,
+                category="CASE_SEGREGATION",
+                source_locator="PMC9999999 | Table 1 | cohort counts",
+            )
+        ],
+        cases=[],
+    )
+    _, ps4_scoreable, ps4_held = prepare_bundle_for_06a(
+        ps4_bundle,
+        pmcid="PMC9999999",
+        disease_subtype="VWD_2B",
+        passage_text=ps4_quote,
+    )
+
+    assert [item.code for item in pp1_scoreable] == ["PP1"]
+    assert pp1_held == []
+    assert [item.code for item in ps4_scoreable] == ["PS4"]
+    assert ps4_held == []
+
+
+def test_epmc_fulltext_retries_temporary_errors_and_shares_success_cache(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    attempts: list[int] = []
+    sleeps: list[float] = []
+    responses: list[object] = [
+        urllib.error.HTTPError("https://example.test", 503, "unavailable", None, None),
+        TimeoutError("read timed out"),
+    ]
+
+    class FakeResponse:
+        def __init__(self) -> None:
+            self.reads = iter([b"<article />", b""])
+
+        def __enter__(self) -> "FakeResponse":
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def read(self, _: int) -> bytes:
+            return next(self.reads)
+
+    def fake_urlopen(*_: object, **__: object) -> object:
+        attempts.append(len(attempts) + 1)
+        if responses:
+            response = responses.pop(0)
+            if isinstance(response, Exception):
+                raise response
+            return response
+        return FakeResponse()
+
+    monkeypatch.setattr("vwf_agent.adapters.fulltext_slicer.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("vwf_agent.adapters.fulltext_slicer.time.sleep", sleeps.append)
+    monkeypatch.setattr("vwf_agent.adapters.fulltext_slicer.random.uniform", lambda _a, _b: 1.0)
+
+    shared_path = tmp_path / "shared" / "source-cache.sqlite3"
+    first_store = CheckpointStore(tmp_path / "first" / "state.sqlite3", shared_cache_path=shared_path)
+    xml_text, status, error = fetch_epmc_fulltext_xml(
+        "PMC1234567",
+        store=first_store,
+        online=True,
+        base_backoff_seconds=0.25,
+    )
+
+    assert xml_text == "<article />"
+    assert status == "FETCHED_XML"
+    assert error is None
+    assert len(attempts) == 3
+    assert sleeps == [0.25, 0.5]
+
+    second_store = CheckpointStore(tmp_path / "second" / "state.sqlite3", shared_cache_path=shared_path)
+    assert second_store.cache_get("epmc_fulltext_xml:PMC1234567") == {
+        "xml": "<article />",
+        "fetch_attempts": 3,
+    }
+    assert second_store.shared_cache_hits == 1
+    assert second_store.cache_get("epmc_fulltext_xml:PMC_FAILED") is None
+
+
+def test_epmc_fulltext_does_not_retry_permanent_http_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+    sleeps: list[float] = []
+
+    def not_found(*_: object, **__: object) -> None:
+        calls.append(1)
+        raise urllib.error.HTTPError("https://example.test", 404, "not found", None, None)
+
+    monkeypatch.setattr("vwf_agent.adapters.fulltext_slicer.urllib.request.urlopen", not_found)
+    monkeypatch.setattr("vwf_agent.adapters.fulltext_slicer.time.sleep", sleeps.append)
+
+    xml_text, status, error = fetch_epmc_fulltext_xml("PMC1234567", online=True)
+
+    assert xml_text is None
+    assert status == "HTTP_UNAVAILABLE"
+    assert "attempts=1" in (error or "")
+    assert len(calls) == 1
+    assert sleeps == []
+
+
+@pytest.mark.parametrize(
+    ("vcv", "variation_id", "variant_attrs", "expected_pos", "expected_ref", "expected_alt"),
+    [
+        (
+            "VCV003336257",
+            "3336257",
+            'positionVCF="6018860" referenceAlleleVCF="ACTC" alternateAlleleVCF="A"',
+            6018860,
+            "ACTC",
+            "A",
+        ),
+        (
+            "VCV003393381",
+            "3393381",
+            'positionVCF="6018737" referenceAlleleVCF="T" alternateAlleleVCF="TGTC"',
+            6018737,
+            "T",
+            "TGTC",
+        ),
+    ],
+)
+def test_clinvar_vcv_grch38_coordinates_fill_non_snp_gnomad_ids(
+    vcv: str,
+    variation_id: str,
+    variant_attrs: str,
+    expected_pos: int,
+    expected_ref: str,
+    expected_alt: str,
+) -> None:
+    xml_text = f"""<VariationArchive Accession=\"{vcv}\" VariationID=\"{variation_id}\">
+      <Classifications><GermlineClassification><Description>Uncertain significance</Description></GermlineClassification></Classifications>
+      <SimpleAllele VariationID=\"{variation_id}\">
+        <SequenceLocation Assembly=\"GRCh38\" Chr=\"12\" start=\"5948877\" stop=\"6124670\" />
+        <SequenceLocation Assembly=\"GRCh38\" forDisplay=\"true\" Chr=\"12\" {variant_attrs} />
+      </SimpleAllele>
+    </VariationArchive>"""
+    record = ClinVarAdapter.parse_vcv_xml(xml_text)
+    allele = normalize_allele(
+        raw_hgvs_c="c.3835G>A",
+        grch38_chrom=None,
+        grch38_pos=None,
+        grch38_ref=None,
+        grch38_alt=None,
+        exon=28,
+    )
+
+    enriched, source = _allele_with_clinvar_coordinates(allele, record)
+
+    assert source == "CLINVAR_VCV_XML"
+    assert enriched.grch38_chrom == "12"
+    assert enriched.grch38_pos == expected_pos
+    assert enriched.grch38_ref == expected_ref
+    assert enriched.grch38_alt == expected_alt
+    assert GnomadClient.allele_to_variant_id(enriched) == (
+        f"12-{expected_pos}-{expected_ref}-{expected_alt}"
+    )
+
+
+def test_clinvar_vcv_missing_sequence_location_does_not_guess_coordinates() -> None:
+    record = ClinVarAdapter.parse_vcv_xml(
+        '<VariationArchive Accession="VCV000000001" VariationID="1">'
+        '<Classifications><GermlineClassification><Description>Uncertain significance</Description>'
+        '</GermlineClassification></Classifications></VariationArchive>'
+    )
+    allele = normalize_allele(
+        raw_hgvs_c="c.3835G>A",
+        grch38_chrom=None,
+        grch38_pos=None,
+        grch38_ref=None,
+        grch38_alt=None,
+        exon=28,
+    )
+
+    enriched, source = _allele_with_clinvar_coordinates(allele, record)
+
+    assert source is None
+    assert enriched.grch38_pos is None
+    assert enriched.grch38_ref is None
+    assert enriched.grch38_alt is None
+
+
+def test_shared_cache_imports_only_successful_source_cache_rows(tmp_path: Path) -> None:
+    prior = CheckpointStore(tmp_path / "prior" / "state.sqlite3")
+    prior.cache_put(
+        "epmc_fulltext_xml:PMC1234567",
+        "epmc_fulltext_xml",
+        {"xml": "<article />"},
+    )
+    prior.cache_put(
+        "e2e_extraction:call-1",
+        "e2e_verified_extraction",
+        {"bundle": {"evidence_items": []}},
+    )
+    shared_path = tmp_path / "shared" / "sources.sqlite3"
+    importing_store = CheckpointStore(
+        tmp_path / "importer" / "state.sqlite3",
+        shared_cache_path=shared_path,
+    )
+
+    imported = importing_store.import_successful_caches(prior.db_path)
+    consumer = CheckpointStore(tmp_path / "consumer" / "state.sqlite3", shared_cache_path=shared_path)
+
+    assert imported == 1
+    assert consumer.cache_get("epmc_fulltext_xml:PMC1234567") == {"xml": "<article />"}
+    assert consumer.shared_cache_hits == 1
+    assert consumer.cache_get("e2e_extraction:call-1") is None
+
+
 def test_fulltext_failed_pmcid_is_negative_cached_for_one_run(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -412,6 +777,7 @@ def test_live_llm_without_matched_fulltext_uses_skipped_status(
         online=False,
         execute_llm=True,
         env_file=tmp_path / "empty.env",
+        shared_cache_db=None,
     )
     config.env_file.write_text("", encoding="utf-8")
 
@@ -531,6 +897,7 @@ def test_e2e_quota_block_short_circuits_later_llm_slices(
         execute_llm=True,
         env_file=env_file,
         cohorts_dir=None,
+        shared_cache_db=None,
     )
     run_end_to_end_pilot(config)
 
@@ -669,6 +1036,7 @@ def test_e2e_orchestrator_dry_run_reproducible_and_zero_false_upgrades(tmp_path:
         cohorts_dir=PROJECT_ROOT / "data/cohorts",
         online=False,
         execute_llm=False,
+        shared_cache_db=None,
     )
 
     first = run_end_to_end_pilot(config)
@@ -689,6 +1057,9 @@ def test_e2e_orchestrator_dry_run_reproducible_and_zero_false_upgrades(tmp_path:
     assert first.manifest.n_alleles == second.manifest.n_alleles == 5
     assert first_summary == second_summary
     assert first_summary["selected_allele_count"] == 5
+    assert first_summary["predictor_slice_status"] == "NOT_CONFIGURED"
+    assert json.loads((config.output_dir / "manifest.json").read_text())["predictor_slice_status"] == "NOT_CONFIGURED"
+    assert json.loads((config.output_dir / "pilot_summary_report.json").read_text())["predictor_slice_status"] == "NOT_CONFIGURED"
     assert first_summary["candidate_upgrade_count"] == 0
     assert sum(card.candidate_class in {"P", "LP"} for card in second.cards_06a) == 0
     assert all(

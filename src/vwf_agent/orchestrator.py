@@ -7,9 +7,12 @@ import re
 from pathlib import Path
 from typing import Any
 
+from pydantic import Field
+
 from .adapters.clinvar_gnomad import (
     ClinVarAdapter,
     ClinVarClient,
+    ClinVarRecord,
     GnomadClient,
     build_population_evidence_items,
 )
@@ -27,6 +30,8 @@ from .adapters.query_contract import build_query_from_allele
 from .env_loader import load_dotenv_if_present, redact_secret_values
 from .excel_ingest import load_clinvar_hgmd_merge, select_pilot_vus_cohort
 from .llm_extractor import (
+    PM3_PHASE_UNCONFIRMED,
+    QUOTE_ALLELE_MISMATCH,
     ExtractionBundle,
     extract_from_text_with_llm,
     prepare_bundle_for_06a,
@@ -41,6 +46,7 @@ from .schemas import (
     GatewayRouteSpec,
     InheritanceMode,
     NormalizedAllele,
+    PathogenicityCard06A,
     PopulationFrequency,
     ReviewConflictLogEntry,
     TechnicalCallReceipt,
@@ -66,6 +72,8 @@ class EndToEndConfig(Wire):
     execute_llm: bool = False
     env_file: Path | None = None
     max_results: int = 25
+    shared_cache_db: Path | None = Path("data/cache/vwf_source_cache.sqlite3")
+    backfill_failed_from: list[Path] = Field(default_factory=list)
 
 
 def _infer_scope(hgmd_disease: str | None) -> tuple[DiseaseSubtypeScope, InheritanceMode]:
@@ -147,6 +155,35 @@ def _union_pmids(allele: NormalizedAllele, clinvar_pmids: list[str]) -> list[str
     return ordered
 
 
+def _allele_with_clinvar_coordinates(
+    allele: NormalizedAllele,
+    clinvar_record: ClinVarRecord | None,
+) -> tuple[NormalizedAllele, str | None]:
+    """Fill missing GRCh38 coordinates only from a parsed ClinVar VCV XML location."""
+    if allele.grch38_pos is not None and allele.grch38_ref and allele.grch38_alt:
+        return allele, "NORMALIZED_INPUT"
+    if (
+        clinvar_record is None
+        or clinvar_record.grch38_chrom is None
+        or clinvar_record.grch38_pos is None
+        or not clinvar_record.grch38_ref
+        or not clinvar_record.grch38_alt
+    ):
+        return allele, None
+
+    return (
+        allele.model_copy(
+            update={
+                "grch38_chrom": clinvar_record.grch38_chrom,
+                "grch38_pos": clinvar_record.grch38_pos,
+                "grch38_ref": clinvar_record.grch38_ref,
+                "grch38_alt": clinvar_record.grch38_alt,
+            }
+        ),
+        "CLINVAR_VCV_XML",
+    )
+
+
 def _matched_fulltext_hits(slice_result: FullTextSliceResult) -> list[FullTextHit]:
     return [
         hit
@@ -181,31 +218,77 @@ def _fetch_fulltext_with_run_negative_cache(
     return xml_text, status, error_message, False
 
 
-def _apply_held_pp4_review(card: Any, held_items: list[EvidenceItem]) -> None:
+def _prepare_extraction_hit(
+    bundle: ExtractionBundle,
+    *,
+    allele: NormalizedAllele,
+    scope: DiseaseSubtypeScope,
+    hit: FullTextHit,
+) -> tuple[list[EvidenceItem], list[EvidenceItem], list[CaseFamilyRecord], list[str]]:
+    held: list[EvidenceItem] = []
+    verified, warnings = verify_extraction_bundle(
+        bundle,
+        target_allele=allele,
+        passage_text=hit.verbatim_text,
+        source_locator=hit.locator,
+        table_row_text=hit.table_row_text,
+        held_evidence=held,
+    )
+    if bundle.source_pmid != hit.pmid:
+        return [], held, [], [
+            f"BUNDLE_SOURCE_PMID_MISMATCH:{bundle.source_pmid}!={hit.pmid}", *warnings
+        ]
+    prepared, scoreable, criteria_held = prepare_bundle_for_06a(
+        verified,
+        pmcid=hit.pmcid,
+        disease_subtype=scope,
+        passage_text=hit.verbatim_text,
+    )
+    return scoreable, [*held, *criteria_held], prepared.cases, warnings
+
+
+def _apply_held_evidence_review(card: PathogenicityCard06A, held_items: list[EvidenceItem]) -> None:
     if not held_items:
         return
-    existing_ids = {item.evidence_id for item in card.excluded_evidence}
-    card.excluded_evidence.extend(
-        item for item in held_items if item.evidence_id not in existing_ids
-    )
+    for item in held_items:
+        if item not in card.excluded_evidence:
+            card.excluded_evidence.append(item)
     card.status = "NEEDS_HUMAN_REVIEW"
     card.human_review_required = True
-    card.human_review_reasons = list(
-        dict.fromkeys(
-            [
-                *card.human_review_reasons,
-                "PP4 held pending VWD 2B-specific phenotype support",
-            ]
-        )
-    )
-    card.missing_evidence = list(
-        dict.fromkeys(
-            [
-                *card.missing_evidence,
-                "VWD_2B_SPECIFIC_PHENOTYPE_EVIDENCE_FOR_PP4",
-            ]
-        )
-    )
+    reasons_by_exclusion = {
+        "PP1_REQUIRES_FAMILY_LEVEL_COSEGREGATION_OF_MULTIPLE_AFFECTED_MEMBERS": (
+            "PP1 held because family-level co-segregation of multiple affected members was not established",
+            "FAMILY_LEVEL_COSEGREGATION_OF_MULTIPLE_AFFECTED_MEMBERS",
+        ),
+        "PS4_REQUIRES_MULTIPLE_INDEPENDENT_PROBANDS_OR_CASE_CONTROL_SUPPORT": (
+            "PS4 held because independent proband counts or case-control support was not established",
+            "MULTIPLE_INDEPENDENT_PROBANDS_OR_CASE_CONTROL_SUPPORT",
+        ),
+        "PP4_REQUIRES_VWD_2B_SPECIFIC_PHENOTYPE_EVIDENCE": (
+            "PP4 held pending VWD 2B-specific phenotype support",
+            "VWD_2B_SPECIFIC_PHENOTYPE_EVIDENCE_FOR_PP4",
+        ),
+    }
+    human_reasons = list(card.human_review_reasons)
+    missing_evidence = list(card.missing_evidence)
+    for item in held_items:
+        reason_pair = reasons_by_exclusion.get(item.exclusion_reason)
+        if reason_pair:
+            human_reasons.append(reason_pair[0])
+            missing_evidence.append(reason_pair[1])
+        if item.exclusion_reason == QUOTE_ALLELE_MISMATCH:
+            human_reasons.append(f"Quote does not identify the target allele ({item.evidence_id})")
+            missing_evidence.append("VERIFIED_QUOTE_OR_TABLE_ROW_FOR_TARGET_ALLELE")
+        if item.depends_on_unconfirmed_phase and item.phase_status == "UNCONFIRMED":
+            human_reasons.append(f"Unconfirmed phase for {item.code} ({item.evidence_id})")
+            missing_evidence.append(f"PHASE_CONFIRMATION_REQUIRED_FOR_{item.code}")
+    card.human_review_reasons = list(dict.fromkeys(human_reasons))
+    card.missing_evidence = list(dict.fromkeys(missing_evidence))
+
+
+def _apply_held_pp4_review(card: PathogenicityCard06A, held_items: list[EvidenceItem]) -> None:
+    """Backward-compatible wrapper for the Phase 3.1 PP4 review helper."""
+    _apply_held_evidence_review(card, held_items)
 
 
 def _technical_review_entry(
@@ -233,6 +316,7 @@ def _append_audit_review_entries(
     receipts: list[TechnicalCallReceipt],
     quarantined: list[tuple[str, FullTextHit]],
     verification_warnings: list[tuple[str, str]],
+    held_evidence: list[tuple[str, EvidenceItem]],
 ) -> None:
     entries = json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else []
     next_id = len(entries) + 1
@@ -280,6 +364,28 @@ def _append_audit_review_entries(
         )
         next_id += 1
 
+    for allele_key, item in held_evidence:
+        categories = [
+            "CASE_EVIDENCE_ADMISSION_REJECTED",
+            item.code.strip().upper(),
+            item.exclusion_reason or "UNSPECIFIED_EVIDENCE_GATE",
+        ]
+        if item.depends_on_unconfirmed_phase and item.phase_status == "UNCONFIRMED":
+            categories.append(PM3_PHASE_UNCONFIRMED)
+        entries.append(
+            _technical_review_entry(
+                entry_id=f"E2E-REV-{next_id:04d}",
+                target_id=allele_key,
+                categories=list(dict.fromkeys(categories)),
+                details=[
+                    item.evidence_id,
+                    item.source_locator,
+                    item.verbatim_quote or "",
+                ],
+            )
+        )
+        next_id += 1
+
     output_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -308,7 +414,14 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
     if not excel_path.is_file():
         raise FileNotFoundError(f"Cohort workbook does not exist: {excel_path}")
 
-    store = CheckpointStore(config.output_dir / "state.sqlite3")
+    store = CheckpointStore(
+        config.output_dir / "state.sqlite3",
+        shared_cache_path=config.shared_cache_db,
+    )
+    imported_cache_entries = sum(
+        store.import_successful_caches(prior_output / "state.sqlite3")
+        for prior_output in config.backfill_failed_from
+    )
     all_receipts: list[TechnicalCallReceipt] = []
 
     def record_receipt(receipt: TechnicalCallReceipt) -> None:
@@ -321,6 +434,7 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
     fulltext_failure_cache: dict[str, tuple[str, str | None]] = {}
     fulltext_negative_cache_reuse_count = 0
     held_pp4_by_allele: dict[str, list[EvidenceItem]] = {}
+    held_case_evidence_by_allele: dict[str, list[EvidenceItem]] = {}
     batch_quota_blocked = False
     batch_quota_block_call_key: str | None = None
 
@@ -350,6 +464,14 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
             predictor_adapter = PredictorSliceAdapter(config.predictors_tsv)
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"PREDICTOR_SLICE_UNAVAILABLE:{type(exc).__name__}:{exc}")
+
+    predictor_slice_status = (
+        "NOT_CONFIGURED"
+        if config.predictors_tsv is None
+        else "CONFIGURED"
+        if predictor_adapter is not None
+        else "UNAVAILABLE"
+    )
 
     clinvar_client = ClinVarClient(store=store)
     gnomad_client = GnomadClient(store=store)
@@ -416,9 +538,10 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
             )
         )
 
+        gnomad_allele, coordinate_source = _allele_with_clinvar_coordinates(allele, clinvar_record)
         try:
             population_frequency, gnomad_status, gnomad_error = gnomad_client.fetch_for_allele(
-                allele, online=config.online
+                gnomad_allele, online=config.online
             )
         except Exception as exc:  # noqa: BLE001
             population_frequency = PopulationFrequency(
@@ -445,7 +568,7 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
             )
         )
 
-        enriched_allele = allele.model_copy(update={"population_freq": population_frequency})
+        enriched_allele = gnomad_allele.model_copy(update={"population_freq": population_frequency})
         pmid_union = _union_pmids(allele, cv_pmids)
         query = build_query_from_allele(enriched_allele, max_results=config.max_results)
         query["pmids"] = pmid_union
@@ -544,6 +667,7 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                     online=config.online,
                 )
             )
+
             quarantined_hits.extend(
                 (allele.allele_key, hit) for hit in slice_result.conflicting_allele_hits
             )
@@ -663,31 +787,23 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                 evidence_items_from_llm: list[EvidenceItem] = []
                 cases_from_llm: list[CaseFamilyRecord] = []
                 if extracted_bundle is not None:
-                    if extracted_bundle.source_pmid != hit.pmid:
-                        verify_warnings = [
-                            f"BUNDLE_SOURCE_PMID_MISMATCH:{extracted_bundle.source_pmid}!={hit.pmid}"
-                        ]
-                        verified = None
-                    else:
-                        verified, verify_warnings = verify_extraction_bundle(
-                            extracted_bundle,
-                            target_allele_key=allele.allele_key,
-                            passage_text=hit.verbatim_text,
-                            source_locator=hit.locator,
-                        )
+                    evidence_items_from_llm, held_items, cases_from_llm, verify_warnings = (
+                        _prepare_extraction_hit(extracted_bundle, allele=enriched_allele, scope=scope, hit=hit)
+                    )
                     verification_warnings.extend(
                         (allele.allele_key, warning) for warning in verify_warnings
                     )
-                    if verified is not None:
-                        prepared_bundle, evidence_items_from_llm, held_pp4 = prepare_bundle_for_06a(
-                            verified,
-                            pmcid=hit.pmcid,
-                            disease_subtype=scope,
-                            passage_text=hit.verbatim_text,
+                    for item in held_items:
+                        holding_area = (
+                            held_pp4_by_allele if item.code.strip().upper() == "PP4"
+                            else held_case_evidence_by_allele
                         )
-                        cases_from_llm = prepared_bundle.cases
-                        if held_pp4:
-                            held_pp4_by_allele.setdefault(allele.allele_key, []).extend(held_pp4)
+                        holding_area.setdefault(allele.allele_key, []).append(item)
+                    if not used_cached_extraction and extracted_bundle.source_pmid == hit.pmid:
+                        prepared_bundle = extracted_bundle.model_copy(update={
+                            "evidence_items": evidence_items_from_llm + held_items,
+                            "cases": cases_from_llm,
+                        })
                         store.cache_put(
                             cache_key,
                             "e2e_verified_extraction",
@@ -735,6 +851,13 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                 "rule_set_id": rule_set_id,
                 "clinvar_fetch_status": cv_status,
                 "clinvar_vcv": clinvar_record.vcv_accession if clinvar_record else None,
+                "clinvar_grch38_coordinates": {
+                    "chrom": enriched_allele.grch38_chrom,
+                    "pos": enriched_allele.grch38_pos,
+                    "ref": enriched_allele.grch38_ref,
+                    "alt": enriched_allele.grch38_alt,
+                    "source": coordinate_source,
+                },
                 "clinvar_scv_count": len(clinvar_record.submissions) if clinvar_record else 0,
                 "clinvar_all_pmids": cv_pmids,
                 "hgmd_pmids": allele.hgmd_publications,
@@ -772,6 +895,14 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                 "llm_extraction_input_locators": extraction_locators,
                 "local_matched_case_count": len(allele_cases),
                 "pp4_held_count": len(held_pp4_by_allele.get(allele.allele_key, [])),
+                "pp1_held_count": sum(
+                    item.code.strip().upper() == "PP1"
+                    for item in held_case_evidence_by_allele.get(allele.allele_key, [])
+                ),
+                "ps4_held_count": sum(
+                    item.code.strip().upper() == "PS4"
+                    for item in held_case_evidence_by_allele.get(allele.allele_key, [])
+                ),
                 "predictor_slice_found": predictor_scores.found if predictor_scores else None,
                 "predictor_source_locator": predictor_scores.source_locator if predictor_scores else None,
                 "predictor_scores": predictor_scores.model_dump() if predictor_scores else None,
@@ -835,9 +966,15 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
         receipts=all_receipts,
     )
 
-    if held_pp4_by_allele:
+    if held_pp4_by_allele or held_case_evidence_by_allele:
         for card in result.cards_06a:
-            _apply_held_pp4_review(card, held_pp4_by_allele.get(card.allele_key, []))
+            _apply_held_evidence_review(
+                card,
+                [
+                    *held_pp4_by_allele.get(card.allele_key, []),
+                    *held_case_evidence_by_allele.get(card.allele_key, []),
+                ],
+            )
         result.exported_files.update(
             export_deliverables(
                 output_dir=config.output_dir,
@@ -855,6 +992,12 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
         receipts=all_receipts,
         quarantined=quarantined_hits,
         verification_warnings=verification_warnings,
+        held_evidence=[
+            (allele_key, item)
+            for mapping in (held_pp4_by_allele, held_case_evidence_by_allele)
+            for allele_key, items in mapping.items()
+            for item in items
+        ],
     )
 
     if config.online and config.execute_llm:
@@ -897,6 +1040,22 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
             for receipt in all_receipts
         ),
         "pp4_held_count_total": sum(len(items) for items in held_pp4_by_allele.values()),
+        "pp1_held_count_total": sum(
+            item.code.strip().upper() == "PP1"
+            for items in held_case_evidence_by_allele.values()
+            for item in items
+        ),
+        "ps4_held_count_total": sum(
+            item.code.strip().upper() == "PS4"
+            for items in held_case_evidence_by_allele.values()
+            for item in items
+        ),
+        "shared_cache_path": str(config.shared_cache_db) if config.shared_cache_db else None,
+        "shared_cache_imported_entries": imported_cache_entries,
+        "shared_cache_hits": store.shared_cache_hits,
+        "backfill_source_dirs": [str(path) for path in config.backfill_failed_from],
+        "predictor_slice_status": predictor_slice_status,
+        "predictor_slice_path": str(config.predictors_tsv) if config.predictors_tsv else None,
         "fulltext_negative_cache_reuse_count": fulltext_negative_cache_reuse_count,
         "llm_batch_quota_blocked": batch_quota_blocked,
         "llm_batch_short_circuited_count": sum(
@@ -913,4 +1072,24 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
     summary_path = config.output_dir / "e2e_audit_summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     result.exported_files["e2e_audit_summary.json"] = summary_path
+
+    predictor_metadata = {
+        "predictor_slice_status": predictor_slice_status,
+        "predictor_slice_path": str(config.predictors_tsv) if config.predictors_tsv else None,
+    }
+    manifest_path = config.output_dir / "manifest.json"
+    manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_data.update(predictor_metadata)
+    manifest_path.write_text(json.dumps(manifest_data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report_path = config.output_dir / "pilot_summary_report.json"
+    report_data = json.loads(report_path.read_text(encoding="utf-8"))
+    report_data.update(predictor_metadata)
+    report_path.write_text(json.dumps(report_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    markdown_path = config.output_dir / "pilot_summary_report.md"
+    if markdown_path.is_file():
+        with markdown_path.open("a", encoding="utf-8") as report_file:
+            report_file.write(f"\nPredictor slice status: {predictor_slice_status}\n")
+            if config.predictors_tsv is None:
+                report_file.write("Reason: no local predictor slice was configured.\n")
     return result
