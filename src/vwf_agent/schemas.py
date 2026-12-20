@@ -146,6 +146,8 @@ ReviewDisposition = Literal[
     "PENDING",
 ]
 
+ReviewRecordType = Literal["HUMAN_REVIEW", "SYNTHETIC_TEST_ONLY"]
+
 CallOutcomeStatus = Literal[
     "COMPLETE",
     "DRY_RUN",
@@ -407,6 +409,9 @@ class CaseFamilyRecord(Wire):
     attachment_access_status: Literal["ACCESSIBLE", "PARTIAL", "UNAVAILABLE", "LOCAL_FILE"] = "LOCAL_FILE"
     cross_paper_overlap_ids: list[str] = Field(default_factory=list)
     merged_duplicate_locators: list[str] = Field(default_factory=list)
+    source_footnotes: list[str] = Field(default_factory=list)
+    # Original local PDF cells, including empty cells and repeated row locators.
+    source_rows: list[dict[str, str]] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -424,6 +429,8 @@ class ExpertSignoff(Wire):
     disposition: ReviewDisposition = "PENDING"
     rationale: str | None = None
     timestamp_iso: str | None = None
+    signed_by: str | None = None
+    review_record_type: ReviewRecordType | None = None
 
 
 class PathogenicityCard06A(Wire):
@@ -499,6 +506,9 @@ class CaseSubtypeCard06B(Wire):
     source_pmid: str | None = None
     source_locator: str
     attachment_access_status: Literal["ACCESSIBLE", "PARTIAL", "UNAVAILABLE", "LOCAL_FILE"] = "LOCAL_FILE"
+    cross_paper_overlap_ids: list[str] = Field(default_factory=list)
+    # Preserve source-specific findings when suspected shared patients count once.
+    local_cohort_records: list[CaseFamilyRecord] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -515,6 +525,9 @@ class ReviewConflictLogEntry(Wire):
     reviewer_2_opinion: str | None = None
     arbitration_note: str | None = None
     final_signed_conclusion: str | None = None
+    signed_by: str | None = None
+    signed_at_iso: str | None = None
+    review_record_type: ReviewRecordType | None = None
     missing_evidence: list[str] = Field(default_factory=list)
     rule_version: str
     created_at_iso: str
