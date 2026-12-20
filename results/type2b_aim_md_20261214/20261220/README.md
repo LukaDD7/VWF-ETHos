@@ -37,7 +37,8 @@
 每份审核后的回包填到清单的 `systems[variant][A|B].conformers[compact|extended]` 下，提供 `directory`、`coordinates`、`topology`、`index` 和可选 `mdp_directory`。目录相对于清单，文件相对于各自的回包目录。分批生成时用 `--allow-partial`，清单只列本批已审核并准备运行的回包。
 
 ```bash
-python scripts/pipeline/make_type2b_aim_md_run_specs.py   --systems-manifest <REVIEWED_EXPORTS.json> --out-dir <BATCH_DIR> --allow-partial
+python scripts/pipeline/make_type2b_aim_md_run_specs.py \
+  --systems-manifest type2b_reviewed_exports.json --out-dir type2b_md_batch --allow-partial
 ```
 
 B 组 24 条需使用含糖的 AIM-A1–GPIbα 复合物。从 Model 0 的 10.05 ns 和 Model 1 的 1.65 ns 筛出两个 WT 草模。两者相对 1SQ0 受体的 AIM Cα RMSD 为 2.79 nm，均保留 56 个参考界面接触，距受体小于 2 Å 的 AIM 或糖链重原子均为零，A1 重原子分别为 5 和 8。后续需在局部松弛后复核两种取向、处理 GPIbα 低置信度尾段和修饰，再做 WT B 糖化及预跑。[B 组草模检查](wt_b_drafts.json)
