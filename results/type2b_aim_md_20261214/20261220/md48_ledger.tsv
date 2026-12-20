@@ -1,0 +1,49 @@
+stage	run_id	variant	system	conformer	replicate_id	velocity_seed	production_ns	state	dependency
+equilibrium_md	A1461D_A_compact_rep01	A1461D	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	A1461D_A_compact_rep02	A1461D	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	A1461D_A_extended_rep03	A1461D	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	A1461D_B_compact_rep01	A1461D	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	A1461D_B_compact_rep02	A1461D	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	A1461D_B_extended_rep03	A1461D	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1306W_A_compact_rep01	R1306W	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1306W_A_compact_rep02	R1306W	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1306W_A_extended_rep03	R1306W	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1306W_B_compact_rep01	R1306W	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1306W_B_compact_rep02	R1306W	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1306W_B_extended_rep03	R1306W	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1308C_A_compact_rep01	R1308C	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1308C_A_compact_rep02	R1308C	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1308C_A_extended_rep03	R1308C	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1308C_B_compact_rep01	R1308C	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1308C_B_compact_rep02	R1308C	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1308C_B_extended_rep03	R1308C	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1341W_A_compact_rep01	R1341W	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1341W_A_compact_rep02	R1341W	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1341W_A_extended_rep03	R1341W	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	R1341W_B_compact_rep01	R1341W	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1341W_B_compact_rep02	R1341W	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	R1341W_B_extended_rep03	R1341W	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	S1310F_A_compact_rep01	S1310F	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	S1310F_A_compact_rep02	S1310F	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	S1310F_A_extended_rep03	S1310F	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	S1310F_B_compact_rep01	S1310F	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	S1310F_B_compact_rep02	S1310F	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	S1310F_B_extended_rep03	S1310F	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1314A_A_compact_rep01	V1314A	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1314A_A_compact_rep02	V1314A	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1314A_A_extended_rep03	V1314A	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1314A_B_compact_rep01	V1314A	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1314A_B_compact_rep02	V1314A	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1314A_B_extended_rep03	V1314A	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1316M_A_compact_rep01	V1316M	A	compact	rep01	202601	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1316M_A_compact_rep02	V1316M	A	compact	rep02	202602	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1316M_A_extended_rep03	V1316M	A	extended	rep03	202603	200	waiting_charmm_gui_a	Matched WT-frame FoldX PDB selected, eight O-glycans and reviewed CHARMM-GUI GROMACS export pending
+equilibrium_md	V1316M_B_compact_rep01	V1316M	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1316M_B_compact_rep02	V1316M	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	V1316M_B_extended_rep03	V1316M	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	WT_A_compact_rep01	WT	A	compact	rep01	202601	200	running_minimization	WT A Model 1 at 4.80 ns, same H200 worker as WT_A_extended_rep03, double-precision EM
+equilibrium_md	WT_A_compact_rep02	WT	A	compact	rep02	202602	200	ready_waiting_slot	WT A Model 1 at 4.80 ns, distinct 202602 NVT velocity seed, validated run spec
+equilibrium_md	WT_A_extended_rep03	WT	A	extended	rep03	202603	200	running_production	job-53cde2ab-625d-4d87-9370-5b1774f0c59a, full snapshot through 19.220 ns
+equilibrium_md	WT_B_compact_rep01	WT	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	WT_B_compact_rep02	WT	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
+equilibrium_md	WT_B_extended_rep03	WT	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending

@@ -8,6 +8,8 @@
 
 2026-12-20 02:42 UTC 已核实续跑。Model 1 紧凑态验证完成 5.000 ns（501 帧）。原双卡作业在 12 月 19 日 20:22 UTC 被平台按资源利用率规则自动回收，Model 0 末帧为 16.870 ns。停机轨迹和检查点均已归档到 `agentend2end`。Model 0 通过原 TPR 从 16.3126 ns 的检查点续写，新帧已通过 `gmx check`。续跑用公共科研项目的单张 H200，优先级 NORMAL，失败保留 120 分钟，30 分钟巡检已覆盖新作业。[原作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-b46a1455-c867-4f79-8864-49ee14195f2b?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6) · [续跑作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-53cde2ab-625d-4d87-9370-5b1774f0c59a?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6)
 
+2026-12-20，Model 0 的正式 MD 已归档至 19.220 ns。WT A 短轨迹筛出了紧凑和伸展两类 CHARMM-GUI 起点，七个变异的匹配蛋白 PDB 均已生成。单张 H200 各用 8 个 CPU 核并跑两条 MD，实测总吞吐为 117.67 ns/天。[起点包、H200 实测、轨迹及当前 48 条台账](../results/type2b_aim_md_20261214/20261220/README.md)
+
 ## 0. 拉取分支和准备目录
 
 在服务器的 `VWF-ETHos` 仓库根目录用 Bash 执行。首次检出后，后续更新用 `git pull --ff-only`。

@@ -1,0 +1,4 @@
+Reading frame       0 time 18000.000
+# Atoms  5054
+Last frame        100 time 19000.000
+Coords         101    10

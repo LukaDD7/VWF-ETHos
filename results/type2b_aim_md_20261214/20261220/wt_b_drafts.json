@@ -1,0 +1,221 @@
+{
+  "source": "1SQ0 chain B experimental construct and WT B AF3",
+  "experimental_receptor_covalent_links": [
+    {
+      "type": "disulf",
+      "pdb_positions": [
+        4,
+        17
+      ],
+      "precursor_positions": [
+        20,
+        33
+      ]
+    },
+    {
+      "type": "disulf",
+      "pdb_positions": [
+        209,
+        248
+      ],
+      "precursor_positions": [
+        225,
+        264
+      ]
+    },
+    {
+      "type": "disulf",
+      "pdb_positions": [
+        211,
+        264
+      ],
+      "precursor_positions": [
+        227,
+        280
+      ]
+    }
+  ],
+  "missing_receptor_tail_precursor_positions": [
+    282,
+    304
+  ],
+  "remaining_checks": [
+    "interface relaxation",
+    "recheck relative AIM and receptor orientations after interface relaxation",
+    "tail conformation and receptor modifications",
+    "eight glycans and topology",
+    "WT B pilot"
+  ],
+  "drafts": {
+    "model_0_10050ps": {
+      "scope": "candidate protein geometry; interface relaxation, second orientation, glycan construction and export pending",
+      "source_screening_directory": "screening_20261220/WT_A_model_0_0_to_16ns",
+      "source_WT_A_frame": {
+        "frame": "solute201.gro",
+        "time_ps": "10050.0",
+        "fit_core_rmsd_A": "1.1973927542899963",
+        "end_to_end_ca_nm": "4.863905735106305",
+        "unique_aim_glycan_heavy_atoms_below_2A": "0",
+        "unique_A1_heavy_atoms_below_2A": "5",
+        "fixed_reference_pairs_retained": "56",
+        "overlapping_A1_residues": "1311,1326"
+      },
+      "receptor_template": "1SQ0 experimental residues 17–281 with its deposited substitutions",
+      "source_tail": "fold_wt_b.zip",
+      "selected_WT_B_AF3_tail_model": 3,
+      "tail_model_comparison": [
+        {
+          "model": 0,
+          "join_C_N_angstrom": 1.530790172707465,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 1,
+          "join_C_N_angstrom": 1.5170675556524542,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 2,
+          "join_C_N_angstrom": 1.4919536499517534,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 3,
+          "join_C_N_angstrom": 1.4859771669434598,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 4,
+          "join_C_N_angstrom": 1.4998017728202389,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        }
+      ],
+      "disulfides_angstrom": {
+        "A1272-1458": 2.057133928552063,
+        "B20-33": 2.0393115722649724,
+        "B225-264": 2.0289363843072934,
+        "B227-280": 2.0359892379624345
+      },
+      "frame_count": 321,
+      "eligible_frame_count": 251,
+      "receptor_tail_fit_diagnostics": [
+        {
+          "model": 0,
+          "terminal_fit_rmsd_A": 0.5311466079873762,
+          "tail_mean_plddt": 43.09347826086957
+        },
+        {
+          "model": 1,
+          "terminal_fit_rmsd_A": 0.461129298600416,
+          "tail_mean_plddt": 43.16304347826087
+        },
+        {
+          "model": 2,
+          "terminal_fit_rmsd_A": 0.45737539486272033,
+          "tail_mean_plddt": 42.36304347826088
+        },
+        {
+          "model": 3,
+          "terminal_fit_rmsd_A": 0.40416206006277205,
+          "tail_mean_plddt": 42.3195652173913
+        },
+        {
+          "model": 4,
+          "terminal_fit_rmsd_A": 0.41983210377212377,
+          "tail_mean_plddt": 41.87173913043478
+        }
+      ]
+    },
+    "model_1_1650ps": {
+      "scope": "candidate protein geometry; interface relaxation, second orientation, glycan construction and export pending",
+      "source_screening_directory": "screened_frames/WT_A_compact_pilot02",
+      "source_WT_A_frame": {
+        "frame": "solute33.gro",
+        "time_ps": "1650.0",
+        "fit_core_rmsd_A": "1.1048497600474145",
+        "end_to_end_ca_nm": "3.5709140286486885",
+        "unique_aim_glycan_heavy_atoms_below_2A": "0",
+        "unique_A1_heavy_atoms_below_2A": "8",
+        "fixed_reference_pairs_retained": "56",
+        "overlapping_A1_residues": "1312,1323,1326"
+      },
+      "receptor_template": "1SQ0 experimental residues 17–281 with its deposited substitutions",
+      "source_tail": "fold_wt_b.zip",
+      "selected_WT_B_AF3_tail_model": 3,
+      "tail_model_comparison": [
+        {
+          "model": 0,
+          "join_C_N_angstrom": 1.530790172707465,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 1,
+          "join_C_N_angstrom": 1.5170675556524542,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 2,
+          "join_C_N_angstrom": 1.4919536499517534,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 3,
+          "join_C_N_angstrom": 1.4859771669434598,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        },
+        {
+          "model": 4,
+          "join_C_N_angstrom": 1.4998017728202389,
+          "tail_atoms_with_WT_A_contacts_below_2A": 0
+        }
+      ],
+      "disulfides_angstrom": {
+        "A1272-1458": 1.9952443459386107,
+        "B20-33": 2.039311572264965,
+        "B225-264": 2.028936384307281,
+        "B227-280": 2.035989237962442
+      },
+      "frame_count": 101,
+      "eligible_frame_count": 8,
+      "receptor_tail_fit_diagnostics": [
+        {
+          "model": 0,
+          "terminal_fit_rmsd_A": 0.5311466636542842,
+          "tail_mean_plddt": 43.09347826086957
+        },
+        {
+          "model": 1,
+          "terminal_fit_rmsd_A": 0.4611292978133818,
+          "tail_mean_plddt": 43.16304347826087
+        },
+        {
+          "model": 2,
+          "terminal_fit_rmsd_A": 0.45737538410789075,
+          "tail_mean_plddt": 42.36304347826088
+        },
+        {
+          "model": 3,
+          "terminal_fit_rmsd_A": 0.4041620357563158,
+          "tail_mean_plddt": 42.3195652173913
+        },
+        {
+          "model": 4,
+          "terminal_fit_rmsd_A": 0.4198320752864641,
+          "tail_mean_plddt": 41.87173913043478
+        }
+      ]
+    }
+  },
+  "relative_aim_orientation": {
+    "alignment": "Fit each A1 core C-alpha set to 1SQ0, compare AIM C-alpha positions in the receptor frame",
+    "eligible_frames": 259,
+    "group_cutoff_nm": 0.25,
+    "selected_cluster_sizes": [
+      1,
+      1
+    ],
+    "pairwise_AIM_CA_RMSD_nm": 2.786197952421397,
+    "pairwise_NAIM_CA_RMSD_nm": 1.6710820429034055,
+    "pairwise_CAIM_CA_RMSD_nm": 3.5484182249698746
+  }
+}
