@@ -1,0 +1,1104 @@
+{
+  "assembly": "GRCh38 / hg38",
+  "retrieved_at_utc": "2026-12-20T04:28:13Z",
+  "source_urls": {
+    "myvariant_info": "https://myvariant.info/v1/variant/<chrN:g.HGVS>?assembly=hg38&fields=hg38,chrom,vcf,dbnsfp.revel.score,dbnsfp.alphamissense.score,dbnsfp.cadd.phred",
+    "ensembl_vep": "https://rest.ensembl.org/vep/human/hgvs/<NC_000012.12:g.HGVS>?SpliceAI=1&refseq=1"
+  },
+  "request_parameters": {
+    "timeout_seconds": 15.0,
+    "max_attempts": 3
+  },
+  "field_mapping_rules": {
+    "revel": "MyVariant.info dbnsfp.revel.score after exact returned GRCh38 VCF key match",
+    "alphamissense": "MyVariant.info dbnsfp.alphamissense.score after exact returned GRCh38 VCF key match",
+    "cadd_phred": "MyVariant.info dbnsfp.cadd.phred after exact returned GRCh38 VCF key match",
+    "spliceai_max": "Maximum DS_AG, DS_AL, DS_DG, DS_DL from a complete Ensembl VEP VWF transcript quartet for the exact alternate allele",
+    "missing_scores": "NA when a score is absent or an exact provider allele cannot be verified",
+    "indels": "Construct genomic HGVS from the audit's validated GRCh38 VCF allele and validate the returned VCF position, REF and ALT",
+    "query_failures": "All retry attempts and terminal HTTP status/error type are captured in per-variant provider outcomes"
+  },
+  "variant_count": 50,
+  "provider_results_reused_without_http": true,
+  "score_column_hit_counts": {
+    "revel": 48,
+    "spliceai_max": 49,
+    "alphamissense": 48,
+    "cadd_phred": 48
+  },
+  "score_column_missing_counts": {
+    "revel": 2,
+    "spliceai_max": 1,
+    "alphamissense": 2,
+    "cadd_phred": 2
+  },
+  "unmatched_or_inapplicable_variants": [
+    {
+      "canonical_hgvs_c": "c.4555_4557del",
+      "allele_key": "NM_000552.5:c.4555_4557del",
+      "myvariant_status": "NO_EXACT_SCORE_FIELDS",
+      "spliceai_status": "MATCHED",
+      "missing_columns": [
+        "revel",
+        "alphamissense",
+        "cadd_phred"
+      ]
+    },
+    {
+      "canonical_hgvs_c": "c.4678_4680dup",
+      "allele_key": "NM_000552.5:c.4678_4680dup",
+      "myvariant_status": "HTTP_ERROR",
+      "spliceai_status": "NO_COMPLETE_VWF_DS_QUARTET",
+      "missing_columns": [
+        "revel",
+        "spliceai_max",
+        "alphamissense",
+        "cadd_phred"
+      ]
+    }
+  ],
+  "indel_applicability": {
+    "variants": [
+      {
+        "canonical_hgvs_c": "c.4555_4557del",
+        "coordinates": {
+          "chrom": "12",
+          "pos": 6018860,
+          "ref": "ACTC",
+          "alt": "A",
+          "source": "CLINVAR_VCV_XML"
+        },
+        "myvariant_status": "NO_EXACT_SCORE_FIELDS",
+        "spliceai_status": "MATCHED",
+        "scores": {
+          "revel": null,
+          "spliceai_max": 0.0,
+          "alphamissense": null,
+          "cadd_phred": null
+        }
+      },
+      {
+        "canonical_hgvs_c": "c.4678_4680dup",
+        "coordinates": {
+          "chrom": "12",
+          "pos": 6018737,
+          "ref": "T",
+          "alt": "TGTC",
+          "source": "CLINVAR_VCV_XML"
+        },
+        "myvariant_status": "HTTP_ERROR",
+        "spliceai_status": "NO_COMPLETE_VWF_DS_QUARTET",
+        "scores": {
+          "revel": null,
+          "spliceai_max": null,
+          "alphamissense": null,
+          "cadd_phred": null
+        }
+      }
+    ],
+    "note": "Indel scores appear only when the provider returns the exact validated VCF allele and the required score fields."
+  },
+  "per_variant_provider_outcomes": {
+    "GRCh38:chr12:6019730:C>T": {
+      "canonical_hgvs_c": "c.3688G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019730,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019730C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019730C>T"
+      }
+    },
+    "GRCh38:chr12:6019630:G>A": {
+      "canonical_hgvs_c": "c.3788C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019630,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019630G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019630G>A"
+      }
+    },
+    "GRCh38:chr12:6019621:G>T": {
+      "canonical_hgvs_c": "c.3797C>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019621,
+        "ref": "G",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019621G>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019621G>T"
+      }
+    },
+    "GRCh38:chr12:6019612:T>A": {
+      "canonical_hgvs_c": "c.3806A>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019612,
+        "ref": "T",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019612T>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019612T>A"
+      }
+    },
+    "GRCh38:chr12:6019611:A>T": {
+      "canonical_hgvs_c": "c.3807T>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019611,
+        "ref": "A",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019611A>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019611A>T"
+      }
+    },
+    "GRCh38:chr12:6019588:T>A": {
+      "canonical_hgvs_c": "c.3830A>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019588,
+        "ref": "T",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019588T>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019588T>A"
+      }
+    },
+    "GRCh38:chr12:6019585:A>G": {
+      "canonical_hgvs_c": "c.3833T>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019585,
+        "ref": "A",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019585A>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019585A>G"
+      }
+    },
+    "GRCh38:chr12:6019583:C>T": {
+      "canonical_hgvs_c": "c.3835G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019583,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019583C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019583C>T"
+      }
+    },
+    "GRCh38:chr12:6019576:A>C": {
+      "canonical_hgvs_c": "c.3842T>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019576,
+        "ref": "A",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019576A>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019576A>C"
+      }
+    },
+    "GRCh38:chr12:6019571:C>G": {
+      "canonical_hgvs_c": "c.3847G>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019571,
+        "ref": "C",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019571C>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019571C>G"
+      }
+    },
+    "GRCh38:chr12:6019531:A>G": {
+      "canonical_hgvs_c": "c.3887T>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019531,
+        "ref": "A",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019531A>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019531A>G"
+      }
+    },
+    "GRCh38:chr12:6019495:C>T": {
+      "canonical_hgvs_c": "c.3923G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019495,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019495C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019495C>T"
+      }
+    },
+    "GRCh38:chr12:6019466:C>T": {
+      "canonical_hgvs_c": "c.3952G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019466,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019466C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019466C>T"
+      }
+    },
+    "GRCh38:chr12:6019457:A>C": {
+      "canonical_hgvs_c": "c.3961T>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019457,
+        "ref": "A",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019457A>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019457A>C"
+      }
+    },
+    "GRCh38:chr12:6019453:T>G": {
+      "canonical_hgvs_c": "c.3965A>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019453,
+        "ref": "T",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019453T>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019453T>G"
+      }
+    },
+    "GRCh38:chr12:6019418:G>A": {
+      "canonical_hgvs_c": "c.4000C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019418,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019418G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019418G>A"
+      }
+    },
+    "GRCh38:chr12:6019417:C>T": {
+      "canonical_hgvs_c": "c.4001G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019417,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019417C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019417C>T"
+      }
+    },
+    "GRCh38:chr12:6019394:G>A": {
+      "canonical_hgvs_c": "c.4024C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019394,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019394G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019394G>A"
+      }
+    },
+    "GRCh38:chr12:6019391:T>C": {
+      "canonical_hgvs_c": "c.4027A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019391,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019391T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019391T>C"
+      }
+    },
+    "GRCh38:chr12:6019381:T>C": {
+      "canonical_hgvs_c": "c.4037A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019381,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019381T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019381T>C"
+      }
+    },
+    "GRCh38:chr12:6019339:A>G": {
+      "canonical_hgvs_c": "c.4079T>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019339,
+        "ref": "A",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019339A>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019339A>G"
+      }
+    },
+    "GRCh38:chr12:6019324:A>G": {
+      "canonical_hgvs_c": "c.4094T>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019324,
+        "ref": "A",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019324A>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019324A>G"
+      }
+    },
+    "GRCh38:chr12:6019315:A>G": {
+      "canonical_hgvs_c": "c.4103T>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019315,
+        "ref": "A",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019315A>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019315A>G"
+      }
+    },
+    "GRCh38:chr12:6019288:G>A": {
+      "canonical_hgvs_c": "c.4130C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019288,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019288G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019288G>A"
+      }
+    },
+    "GRCh38:chr12:6019285:G>A": {
+      "canonical_hgvs_c": "c.4133C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019285,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019285G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019285G>A"
+      }
+    },
+    "GRCh38:chr12:6019283:G>A": {
+      "canonical_hgvs_c": "c.4135C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019283,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019283G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019283G>A"
+      }
+    },
+    "GRCh38:chr12:6019255:T>C": {
+      "canonical_hgvs_c": "c.4163A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019255,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019255T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019255T>C"
+      }
+    },
+    "GRCh38:chr12:6019237:G>A": {
+      "canonical_hgvs_c": "c.4181C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019237,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019237G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019237G>A"
+      }
+    },
+    "GRCh38:chr12:6019235:G>A": {
+      "canonical_hgvs_c": "c.4183C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019235,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019235G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019235G>A"
+      }
+    },
+    "GRCh38:chr12:6019222:C>T": {
+      "canonical_hgvs_c": "c.4196G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019222,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019222C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019222C>T"
+      }
+    },
+    "GRCh38:chr12:6019180:G>A": {
+      "canonical_hgvs_c": "c.4238C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019180,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019180G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019180G>A"
+      }
+    },
+    "GRCh38:chr12:6019177:A>C": {
+      "canonical_hgvs_c": "c.4241T>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019177,
+        "ref": "A",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019177A>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019177A>C"
+      }
+    },
+    "GRCh38:chr12:6019163:G>T": {
+      "canonical_hgvs_c": "c.4255C>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019163,
+        "ref": "G",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019163G>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019163G>T"
+      }
+    },
+    "GRCh38:chr12:6019161:A>C": {
+      "canonical_hgvs_c": "c.4257T>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019161,
+        "ref": "A",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019161A>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019161A>C"
+      }
+    },
+    "GRCh38:chr12:6019141:C>G": {
+      "canonical_hgvs_c": "c.4277G>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019141,
+        "ref": "C",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019141C>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019141C>G"
+      }
+    },
+    "GRCh38:chr12:6019094:T>C": {
+      "canonical_hgvs_c": "c.4324A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019094,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019094T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019094T>C"
+      }
+    },
+    "GRCh38:chr12:6019058:C>T": {
+      "canonical_hgvs_c": "c.4360G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019058,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019058C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019058C>T"
+      }
+    },
+    "GRCh38:chr12:6019019:G>A": {
+      "canonical_hgvs_c": "c.4399C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019019,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019019G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019019G>A"
+      }
+    },
+    "GRCh38:chr12:6019004:C>T": {
+      "canonical_hgvs_c": "c.4414G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6019004,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6019004C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6019004C>T"
+      }
+    },
+    "GRCh38:chr12:6018979:G>A": {
+      "canonical_hgvs_c": "c.4439C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018979,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018979G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018979G>A"
+      }
+    },
+    "GRCh38:chr12:6018945:C>G": {
+      "canonical_hgvs_c": "c.4473G>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018945,
+        "ref": "C",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018945C>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018945C>G"
+      }
+    },
+    "GRCh38:chr12:6018935:T>G": {
+      "canonical_hgvs_c": "c.4483A>C",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018935,
+        "ref": "T",
+        "alt": "G"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018935T>G",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018935T>G"
+      }
+    },
+    "GRCh38:chr12:6018926:C>T": {
+      "canonical_hgvs_c": "c.4492G>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018926,
+        "ref": "C",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018926C>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018926C>T"
+      }
+    },
+    "GRCh38:chr12:6018925:T>C": {
+      "canonical_hgvs_c": "c.4493A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018925,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018925T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018925T>C"
+      }
+    },
+    "GRCh38:chr12:6018919:G>A": {
+      "canonical_hgvs_c": "c.4499C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018919,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018919G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018919G>A"
+      }
+    },
+    "NM_000552.5:c.4555_4557del": {
+      "canonical_hgvs_c": "c.4555_4557del",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018860,
+        "ref": "ACTC",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "NO_EXACT_SCORE_FIELDS",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018861_6018863del",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018861_6018863del"
+      }
+    },
+    "GRCh38:chr12:6018796:T>C": {
+      "canonical_hgvs_c": "c.4622A>G",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018796,
+        "ref": "T",
+        "alt": "C"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018796T>C",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018796T>C"
+      }
+    },
+    "NM_000552.5:c.4678_4680dup": {
+      "canonical_hgvs_c": "c.4678_4680dup",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018737,
+        "ref": "T",
+        "alt": "TGTC"
+      },
+      "myvariant": {
+        "status": "HTTP_ERROR",
+        "http_status_code": 404,
+        "query_hgvs": "chr12:g.6018737_6018738insGTC"
+      },
+      "ensembl_vep_spliceai": {
+        "status": "NO_COMPLETE_VWF_DS_QUARTET",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018737_6018738insGTC"
+      }
+    },
+    "GRCh38:chr12:6018713:G>A": {
+      "canonical_hgvs_c": "c.4705C>T",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018713,
+        "ref": "G",
+        "alt": "A"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018713G>A",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018713G>A"
+      }
+    },
+    "GRCh38:chr12:6018691:G>T": {
+      "canonical_hgvs_c": "c.4727C>A",
+      "coordinates": {
+        "chrom": "12",
+        "pos": 6018691,
+        "ref": "G",
+        "alt": "T"
+      },
+      "myvariant": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "chr12:g.6018691G>T",
+        "exact_vcf_allele_match": true
+      },
+      "ensembl_vep_spliceai": {
+        "status": "MATCHED",
+        "http_status_code": 200,
+        "query_hgvs": "NC_000012.12:g.6018691G>T"
+      }
+    }
+  },
+  "variant_provider_query_count": 100,
+  "llm_calls": 0
+}

@@ -18,7 +18,8 @@ import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
-from typing import Literal
+from http.client import IncompleteRead
+from typing import Literal, get_args
 
 from pydantic import Field
 
@@ -27,6 +28,40 @@ from ..store import CheckpointStore, sha256_bytes
 from .query_contract import AlleleMatchVerdict, classify_allele_hit
 
 EUROPE_PMC_REST = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+
+FullTextFetchFailure = Literal[
+    "NOT_OPEN_ACCESS_404", "FORBIDDEN_403", "RATE_LIMIT_429", "SERVER_ERROR_5XX",
+    "TIMEOUT_OR_NETWORK", "XML_TOO_LARGE", "HTTP_UNAVAILABLE",
+]
+FullTextFetchStatus = Literal[FullTextFetchFailure, "FETCHED_XML", "NO_PMCID", "PARSE_ERROR", "DRY_RUN"]
+FULLTEXT_FETCH_FAILURES = frozenset(get_args(FullTextFetchFailure))
+
+
+class _XMLTooLarge(ValueError):
+    pass
+
+
+def classify_epmc_http_status(status: int) -> FullTextFetchFailure:
+    if status == 404:
+        return "NOT_OPEN_ACCESS_404"
+    if status == 403:
+        return "FORBIDDEN_403"
+    if status == 429:
+        return "RATE_LIMIT_429"
+    if 500 <= status <= 599:
+        return "SERVER_ERROR_5XX"
+    return "HTTP_UNAVAILABLE"
+
+
+def classify_epmc_fetch_error(error: Exception) -> FullTextFetchFailure:
+    # HTTPError is a URLError subclass, so handle HTTP responses first.
+    if isinstance(error, urllib.error.HTTPError):
+        return classify_epmc_http_status(error.code)
+    if isinstance(error, (socket.timeout, ConnectionError, IncompleteRead, urllib.error.URLError)):
+        return "TIMEOUT_OR_NETWORK"
+    if isinstance(error, _XMLTooLarge):
+        return "XML_TOO_LARGE"
+    return "HTTP_UNAVAILABLE"
 
 
 class FullTextHit(Wire):
@@ -46,7 +81,7 @@ class FullTextSliceResult(Wire):
     pmid: str
     pmcid: str | None = None
     allele_key: str
-    fetch_status: Literal["FETCHED_XML", "NO_PMCID", "HTTP_UNAVAILABLE", "PARSE_ERROR", "DRY_RUN"]
+    fetch_status: FullTextFetchStatus
     xml_sha256: str | None = None
     allele_matched_hits: list[FullTextHit] = []
     conflicting_allele_hits: list[FullTextHit] = []
@@ -70,14 +105,18 @@ def fetch_epmc_fulltext_xml(
     max_bytes: int = 5_000_000,
     max_attempts: int = 3,
     base_backoff_seconds: float = 0.25,
-) -> tuple[str | None, str, str | None]:
+) -> tuple[str | None, FullTextFetchStatus, str | None]:
     """Fetch JATS fullTextXML with bounded retry, a hard read deadline, and caching.
 
     Returns `(xml_text_or_none, status, error_message)`.
     """
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least 1")
+    if max_bytes < 1:
+        raise ValueError("max_bytes must be at least 1")
     pmcid_clean = pmcid.strip()
+    if not pmcid_clean:
+        return None, "NO_PMCID", None
     cache_key = f"epmc_fulltext_xml:{pmcid_clean}"
     if store is not None:
         cached = store.cache_get(cache_key)
@@ -88,8 +127,6 @@ def fetch_epmc_fulltext_xml(
         return None, "DRY_RUN", None
 
     url = f"{EUROPE_PMC_REST}/{pmcid_clean}/fullTextXML"
-    last_error: Exception | None = None
-
     for attempt in range(1, max_attempts + 1):
         req = urllib.request.Request(
             url,
@@ -105,13 +142,13 @@ def fetch_epmc_fulltext_xml(
                         raise TimeoutError(
                             f"Read deadline exceeded ({timeout_seconds}s) for {pmcid_clean}"
                         )
-                    chunk = resp.read(65536)
+                    chunk = resp.read(min(65536, max_bytes - total + 1))
                     if not chunk:
                         break
                     chunks.append(chunk)
                     total += len(chunk)
                     if total > max_bytes:
-                        raise ValueError(
+                        raise _XMLTooLarge(
                             f"XML exceeded max_bytes ({max_bytes}) for {pmcid_clean}"
                         )
                 xml_text = b"".join(chunks).decode("utf-8", errors="replace")
@@ -123,32 +160,15 @@ def fetch_epmc_fulltext_xml(
                 )
             return xml_text, "FETCHED_XML", None
         except Exception as exc:  # noqa: BLE001
-            last_error = exc
+            status = classify_epmc_fetch_error(exc)
             if isinstance(exc, urllib.error.HTTPError):
                 exc.close()
-            if attempt >= max_attempts or not _is_retryable_epmc_error(exc):
-                break
+            if attempt == max_attempts or status not in {"RATE_LIMIT_429", "SERVER_ERROR_5XX", "TIMEOUT_OR_NETWORK"}:
+                return None, status, f"attempts={attempt}; {str(exc)[:300]}"
             delay = base_backoff_seconds * (2 ** (attempt - 1))
             time.sleep(delay * random.uniform(0.75, 1.25))
 
-    attempts = attempt
-    error_text = str(last_error)[:300] if last_error is not None else "Unknown HTTP error"
-    return None, "HTTP_UNAVAILABLE", f"attempts={attempts}; {error_text}"
-
-
-def _is_retryable_epmc_error(error: Exception) -> bool:
-    if isinstance(error, urllib.error.HTTPError):
-        return error.code in {429, 500, 502, 503, 504}
-    if isinstance(error, urllib.error.URLError):
-        reason = error.reason
-        return isinstance(
-            reason,
-            (TimeoutError, socket.timeout, ConnectionError, ConnectionResetError, ConnectionAbortedError),
-        )
-    return isinstance(
-        error,
-        (TimeoutError, socket.timeout, ConnectionError, ConnectionResetError, ConnectionAbortedError),
-    )
+    raise AssertionError("Europe PMC fetch loop did not produce an outcome")
 
 
 def slice_fulltext_xml_for_allele(

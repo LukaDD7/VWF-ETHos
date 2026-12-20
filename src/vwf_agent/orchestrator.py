@@ -17,9 +17,12 @@ from .adapters.clinvar_gnomad import (
     build_population_evidence_items,
 )
 from .adapters.fulltext_slicer import (
+    FULLTEXT_FETCH_FAILURES,
+    FullTextFetchStatus,
     FullTextHit,
     FullTextSliceResult,
     build_traceable_literature_clues,
+    classify_epmc_fetch_error,
     fetch_epmc_fulltext_xml,
     slice_fulltext_xml_for_allele,
 )
@@ -96,7 +99,7 @@ def _infer_scope(hgmd_disease: str | None) -> tuple[DiseaseSubtypeScope, Inherit
 def _receipt_status(source_status: str, *, online: bool) -> str:
     if source_status == "DRY_RUN":
         return "DRY_RUN"
-    if source_status in {"HTTP_UNAVAILABLE", "PARSE_ERROR", "NO_GRCH38_COORDS"}:
+    if source_status in FULLTEXT_FETCH_FAILURES or source_status in {"PARSE_ERROR", "NO_GRCH38_COORDS"}:
         return "TECHNICAL_UNSCORED"
     if not online and source_status in {"NOT_FOUND", "NOT_QUERIED"}:
         return "DRY_RUN"
@@ -197,8 +200,8 @@ def _fetch_fulltext_with_run_negative_cache(
     *,
     store: CheckpointStore,
     online: bool,
-    failure_cache: dict[str, tuple[str, str | None]],
-) -> tuple[str | None, str, str | None, bool]:
+    failure_cache: dict[str, tuple[FullTextFetchStatus, str | None]],
+) -> tuple[str | None, FullTextFetchStatus, str | None, bool]:
     """Fetch once per run for each PMCID that has already failed."""
     cached_failure = failure_cache.get(pmcid)
     if cached_failure is not None:
@@ -431,7 +434,7 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
     quarantined_hits: list[tuple[str, FullTextHit]] = []
     verification_warnings: list[tuple[str, str]] = []
     warnings: list[str] = []
-    fulltext_failure_cache: dict[str, tuple[str, str | None]] = {}
+    fulltext_failure_cache: dict[str, tuple[FullTextFetchStatus, str | None]] = {}
     fulltext_negative_cache_reuse_count = 0
     held_pp4_by_allele: dict[str, list[EvidenceItem]] = {}
     held_case_evidence_by_allele: dict[str, list[EvidenceItem]] = {}
@@ -605,7 +608,9 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                 ),
                 request_material=json.dumps(query, sort_keys=True),
                 requested_model="pubmed-europe-pmc-retriever",
-                error_code=retrieval_status if retrieval_status in {"HTTP_UNAVAILABLE", "SCHEMA_REJECTED"} else None,
+                error_code=retrieval_status
+                if retrieval_status in FULLTEXT_FETCH_FAILURES or retrieval_status == "SCHEMA_REJECTED"
+                else None,
                 error_message=literature_error,
             )
         )
@@ -643,17 +648,17 @@ def run_end_to_end_pilot(config: EndToEndConfig) -> PipelineResult:
                         pmid=record.pmid,
                         pmcid=record.pmcid,
                         allele_key=enriched_allele.allele_key,
-                        fetch_status=fetch_status,  # type: ignore[arg-type]
+                        fetch_status=fetch_status,
                         error_message=fetch_error,
                     )
             except Exception as exc:  # noqa: BLE001
-                fetch_status = "HTTP_UNAVAILABLE"
+                fetch_status = classify_epmc_fetch_error(exc)
                 fetch_error = str(exc)
                 slice_result = FullTextSliceResult(
                     pmid=record.pmid,
                     pmcid=record.pmcid,
                     allele_key=enriched_allele.allele_key,
-                    fetch_status="HTTP_UNAVAILABLE",
+                    fetch_status=fetch_status,
                     error_message=fetch_error,
                 )
             slice_results.append(slice_result)

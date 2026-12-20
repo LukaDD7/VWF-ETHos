@@ -617,7 +617,7 @@ def test_epmc_fulltext_does_not_retry_permanent_http_errors(
     xml_text, status, error = fetch_epmc_fulltext_xml("PMC1234567", online=True)
 
     assert xml_text is None
-    assert status == "HTTP_UNAVAILABLE"
+    assert status == "NOT_OPEN_ACCESS_404"
     assert "attempts=1" in (error or "")
     assert len(calls) == 1
     assert sleeps == []
@@ -1034,6 +1034,7 @@ def test_e2e_orchestrator_dry_run_reproducible_and_zero_false_upgrades(tmp_path:
         limit=5,
         max_pmcids_per_variant=5,
         cohorts_dir=PROJECT_ROOT / "data/cohorts",
+        env_file=tmp_path / "unused.env",
         online=False,
         execute_llm=False,
         shared_cache_db=None,
