@@ -10,6 +10,8 @@
 
 2026-12-20，Model 0 的正式 MD 已归档至 19.220 ns。WT A 短轨迹筛出了紧凑和伸展两类 CHARMM-GUI 起点，七个变异的匹配蛋白 PDB 均已生成。单张 H200 各用 8 个 CPU 核并跑两条 MD，实测总吞吐为 117.67 ns/天。[起点包、H200 实测、轨迹及当前 48 条台账](../results/type2b_aim_md_20261214/20261220/README.md)
 
+七个变异的 A 组构建可交由 CHARMM-GUI 网页操作，每种变异分别提交两个起点。[14 份输入、网页参数和原包回传要求](TYPE2B_CHARMM_GUI_A_HANDOFF_20261220.md)
+
 ## 0. 拉取分支和准备目录
 
 在服务器的 `VWF-ETHos` 仓库根目录用 Bash 执行。首次检出后，后续更新用 `git pull --ff-only`。

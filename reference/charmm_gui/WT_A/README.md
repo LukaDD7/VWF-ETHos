@@ -1,5 +1,7 @@
 # Type 2B WT A 的 CHARMM-GUI 输入
 
+七个变异的紧凑态、伸展态构建使用短轨迹筛出的起点。[A 组变异的 CHARMM-GUI 网页交接](../../../docs/TYPE2B_CHARMM_GUI_A_HANDOFF_20261220.md)
+
 下载并解压。先上传 `WT_A_model_0.pdb` 建第一套游离 WT AIM–A1，模型 1 用 `WT_A_model_1.pdb` 单独建一个任务。PDB 的 VWF 链为 A，按前体编号覆盖 1238–1493。包内附有 `WT_A_glycan_sites.tsv` 和操作说明。 [下载输入 ZIP](https://github.com/LukaDD7/VWF-ETHos/blob/codex/type2b-aim-md-20261214/reference/charmm_gui/WT_A/WT_A_CHARMM_GUI_inputs.zip)
 
 **AlphaFold Server Output Terms of Use 适用于这些衍生坐标。** 衍生模型保留 7A6O 实验主链并恢复 T1381，从 AF3 WT A 模型 0、1 补齐两端，按 VWF 前体编号重编并局部松弛。ZIP 内的 `terms_of_use.md` 是 AF3 导出随附的条款。 [原始 AF3 结果](https://github.com/LukaDD7/VWF-ETHos/blob/fb6f7e8d1acc01d3c3f9f5dd30cd509867e4f8f4/prediction/af3/README.md) · [平台条款](https://alphafoldserver.com/output-terms)
