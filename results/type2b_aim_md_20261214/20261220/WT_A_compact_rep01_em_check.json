@@ -1,0 +1,8 @@
+{
+  "run_id": "WT_A_compact_rep01",
+  "fmax_kJ_mol_nm": 92.1790722974344,
+  "water_settle_warnings": 0,
+  "converged_to_100_kJ_mol_nm": true,
+  "coordinates_sha256": "50649b87bd9408d9e126ed0f73afcf1088ee872ca72de6405066068c53f45dd1",
+  "nvt_started_at": "2026-12-20T04:05:49Z"
+}

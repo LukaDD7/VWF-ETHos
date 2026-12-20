@@ -41,7 +41,7 @@ equilibrium_md	V1316M_A_extended_rep03	V1316M	A	extended	rep03	202603	200	waitin
 equilibrium_md	V1316M_B_compact_rep01	V1316M	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
 equilibrium_md	V1316M_B_compact_rep02	V1316M	B	compact	rep02	202602	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
 equilibrium_md	V1316M_B_extended_rep03	V1316M	B	extended	rep03	202603	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending
-equilibrium_md	WT_A_compact_rep01	WT	A	compact	rep01	202601	200	running_minimization	WT A Model 1 at 4.80 ns, same H200 worker as WT_A_extended_rep03, double-precision EM
+equilibrium_md	WT_A_compact_rep01	WT	A	compact	rep01	202601	200	running_equilibration	WT A Model 1 at 4.80 ns, double-precision EM accepted at 92.179 kJ/mol/nm and zero SETTLE warnings, NVT started on the shared H200
 equilibrium_md	WT_A_compact_rep02	WT	A	compact	rep02	202602	200	ready_waiting_slot	WT A Model 1 at 4.80 ns, distinct 202602 NVT velocity seed, validated run spec
 equilibrium_md	WT_A_extended_rep03	WT	A	extended	rep03	202603	200	running_production	job-53cde2ab-625d-4d87-9370-5b1774f0c59a, full snapshot through 19.220 ns
 equilibrium_md	WT_B_compact_rep01	WT	B	compact	rep01	202601	200	waiting_reviewed_complex_b	Two WT draft poses screened, interface relaxation, GPIb alpha tail and modifications, CHARMM-GUI and WT B pilot pending

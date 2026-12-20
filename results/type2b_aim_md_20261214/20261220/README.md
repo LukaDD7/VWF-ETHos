@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | WT_A_extended_rep03 | WT A Model 0，CHARMM-GUI 作业 9756165465，202603 | 200 ns 正式 MD 已归档到 19.220 ns，仍在生产 |
 | WT_A_compact_pilot02 | WT A Model 1，沿用已核验的 WT A CHARMM-GUI 参数 | 5.000 ns 短跑完成，501 帧 |
-| WT_A_compact_rep01 | Model 1 的 4.80 ns 帧，重新溶剂化，202601 | 已在 Model 0 所用的 H200 worker 上启动，正在做双精度能量最小化 |
+| WT_A_compact_rep01 | Model 1 的 4.80 ns 帧，重新溶剂化，202601 | 双精度最小化通过，Fmax 92.18 kJ/(mol·nm)，已在同一张 H200 上进入平衡 |
 | WT_A_compact_rep02 | 同一个紧凑态起点，独立初速度种子 202602 | 运行规格已核对，等待并跑位置 |
 
-正式轨迹从 16.3126 ns 的检查点恢复后继续使用原版 TPR。伸展态及紧凑态正式副本各有独立输出目录和 CPU 核。续跑作业位于分布式训练空间的公共科研项目，优先级 NORMAL，平台失败保留 120 分钟，每 30 分钟查询一次。紧凑态副本通过双精度最小化并依次完成 NVT、四段 NPT 后进入生产。[续跑作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-53cde2ab-625d-4d87-9370-5b1774f0c59a?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6) · [原始 CHARMM-GUI 包](../../../reference/charmm_gui/WT_A/model_0_job_9756165465/README.md) · [48 条台账](md48_ledger.tsv)
+正式轨迹从 16.3126 ns 的检查点恢复后继续使用原版 TPR。伸展态及紧凑态正式副本各有独立输出目录和 CPU 核。续跑作业位于分布式训练空间的公共科研项目，优先级 NORMAL，平台失败保留 120 分钟，每 30 分钟查询一次。2026-12-20 04:06–04:09 UTC，Model 0 生产与 compact rep01 平衡共用一张卡，利用率 92–100%，显存 1,405 MiB。紧凑态完成 NVT 和四段 NPT 后进入生产。[续跑作业](https://qz.sii.edu.cn/jobs/distributedTrainingDetail/job-53cde2ab-625d-4d87-9370-5b1774f0c59a?spaceId=ws-9dcc0e1f-80a4-4af2-bc2f-0e352e7b17e6) · [原始 CHARMM-GUI 包](../../../reference/charmm_gui/WT_A/model_0_job_9756165465/README.md) · [48 条台账](md48_ledger.tsv) · [能量最小化检查](WT_A_compact_rep01_em_check.json) · [同卡遥测](h200_live_shared_worker.csv)
 
 本目录包含 Model 0 的 18.000–19.000 ns 片段和 Model 1 完整的 0–5.000 ns 预跑。两份 XTC 各含 5,054 个蛋白与糖链原子，每 10 ps 一帧，配套 GRO 是各自片段的首帧。Model 0 的完整生产快照共 1,923 帧，末帧为 19.220 ns。19.2264 ns 检查点、原 TPR、对应的 XTC、EDR、日志和构象证据均已归档到 `agentend2end` 项目盘个人目录下的 `lzy/vwf-type2b-aim-20261214/md_48_20261219/snapshots/20261220_h200_charmm_gui`。计算容器里的 `project-public` 保留紧凑态正式副本输出。Model 0 的续写保存在个人研究目录。[校验值](SHA256SUMS) · [上次快照](../20261219/README.md)
 
